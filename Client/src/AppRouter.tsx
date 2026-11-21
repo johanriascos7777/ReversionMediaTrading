@@ -10,6 +10,7 @@ import App from './App'
 import { TowerControl } from './pages/TowerControl'
 import { HolguraCalculator } from './pages/HolguraCalculator'
 import { OperationsTable } from './pages/OperationsTable'
+import { ConfigActual } from './pages/ConfigActual'
 
 // ─── Barra de navegación global ──────────────────────────────────────────────
 
@@ -45,6 +46,8 @@ function NavBar() {
       <NavLink to="/tabla" label="📋 Operaciones" active={currentPath === '/tabla'} />
       <NavLink to="/tower-control" label="🗼 Torre de Control" active={currentPath === '/tower-control'} />
       <NavLink to="/holgura-calculator" label="🧮 Calculadora de Holgura" active={currentPath === '/holgura-calculator'} />
+      <span style={{ marginLeft: 'auto' }} />
+      <NavLink to="/config-actual" label="⚙️" active={currentPath === '/config-actual'} />
     </nav>
   )
 }
@@ -83,6 +86,7 @@ export function AppRouter() {
           <Route path="/tabla" element={<OperationsTable />} />
           <Route path="/tower-control" element={<TowerControl />} />
           <Route path="/holgura-calculator" element={<HolguraCalculator />} />
+          <Route path="/config-actual" element={<ConfigActual />} />
         </Routes>
       </div>
     </>
