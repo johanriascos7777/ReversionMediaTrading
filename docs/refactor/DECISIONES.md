@@ -102,3 +102,9 @@ Ninguna de las dos se aplica antes de la prueba: ELAS-68 no cambia nada en esta 
 | Las velas de 1 minuto usadas para precalentar el motor v3 ya no generan señales. | Un reinicio repitió la señal de GBP/USD (alertas 194 y 195) e intentó abrir dos veces. |
 | Se acepta que una señal formada durante el reinicio no llegue, en vez de llegar unos minutos tarde. | Prefiere eso a recibir repetidas o dudosas. |
 | Pendiente de decidir qué hacer con las órdenes rechazadas (seguir vigilando la alerta o bloquear el botón "Entrar"). | Primero quiso resolver el reinicio. |
+
+## 2026-11-27 — Saldo de la cuenta demo
+
+| Decisión | Motivo |
+|---|---|
+| Hacia las 00:39 COT recargó la cuenta demo de Capital.com a 90.000 USD. La última operación anterior es la #135. | Probar si los rechazos "REJECTED" eran por falta de margen. La comprobación está en ELAS-85, con la línea base. |
