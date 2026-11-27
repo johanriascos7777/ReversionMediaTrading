@@ -219,6 +219,7 @@ export class CascadeEngine {
   private current: Bar | null = null;
   private last5Time = -Infinity;
   private last15Time = -Infinity;
+  private warmedUntil = -Infinity;
   contract: Contract | null = null;
   lastSignalAt: number | null = null;
   stopExit = true;
@@ -260,6 +261,7 @@ export class CascadeEngine {
       while (i15 < m15.length && m15[i15].time + 15 * MINUTE <= bar.time)
         this.closedM15(m15[i15++]);
       this.closeMinute(bar, false);
+      this.warmedUntil = bar.time;
     }
     while (i5 < m5.length) this.closedM5(m5[i5++]);
     while (i15 < m15.length) this.closedM15(m15[i15++]);
@@ -313,7 +315,13 @@ export class CascadeEngine {
       outcome = stepContract(this.contract, bar, e5, this.pip, this.stopExit, this.targetExit);
       if (outcome) this.contract = null;
     }
-    if (!live || this.contract || !this.ready || prevDiff === null)
+    if (
+      !live ||
+      this.contract ||
+      !this.ready ||
+      prevDiff === null ||
+      bar.time <= this.warmedUntil
+    )
       return { signal: null, outcome };
 
     for (const s of [1, -1] as Side[]) {

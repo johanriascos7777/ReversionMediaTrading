@@ -94,3 +94,11 @@ Ninguna de las dos se aplica antes de la prueba: ELAS-68 no cambia nada en esta 
 | La tabla de operaciones tiene columna y filtro "Origen" (manual o automática); los resúmenes siguen el filtro. | En modo manual le interesan solo las que él decide tomar. |
 | Con "Manual" se oculta la tabla de alertas; con "Todas" y "Automática" queda como estaba. | En manual era redundante. |
 | Las alertas no tomadas se siguen guardando y siguiendo; solo se ocultan. | Quitar el seguimiento cambiaría cuándo sale la siguiente alerta y se perderían datos para comparar. |
+
+## 2026-11-27 — Reinicio sin alertas repetidas (clase B, en demo desde las 00:04)
+
+| Decisión | Motivo |
+|---|---|
+| Las velas de 1 minuto usadas para precalentar el motor v3 ya no generan señales. | Un reinicio repitió la señal de GBP/USD (alertas 194 y 195) e intentó abrir dos veces. |
+| Se acepta que una señal formada durante el reinicio no llegue, en vez de llegar unos minutos tarde. | Prefiere eso a recibir repetidas o dudosas. |
+| Pendiente de decidir qué hacer con las órdenes rechazadas (seguir vigilando la alerta o bloquear el botón "Entrar"). | Primero quiso resolver el reinicio. |

@@ -149,4 +149,31 @@ describe('motor de la cascada', () => {
     expect(e.contract?.target).toBeLessThan(1.0998);
     expect(e.tick(1.0996, 7 * MIN + 1_000).signals).toHaveLength(0);
   });
+
+  it('no repite la señal cuando tras un reinicio vuelven a llegar velas ya precalentadas', () => {
+    const e = new CascadeEngine('EUR/USD');
+    const m5: Bar[] = [];
+    const m15: Bar[] = [];
+    for (let i = 0; i < 120; i++) {
+      m15.push(bar(i * 15 - 15 * 120, 1.09, 1.0902, 1.0898, 1.09));
+      m5.push(bar(i * 5 - 5 * 120, 1.095, 1.0951, 1.0949, 1.095));
+    }
+    const m1: Bar[] = [];
+    for (let i = 0; i < 200; i++) m1.push(bar(i - 200, 1.1, 1.1001, 1.0999, 1.1));
+    for (let i = 0; i < 5; i++) m1.push(bar(i, 1.1004, 1.1004, 1.1004, 1.1004));
+    m1.push(bar(5, 1.0998, 1.0998, 1.0998, 1.0998));
+    e.warm(m1, m5, m15);
+
+    const replayed = [
+      e.tick(1.1004, 3 * MIN + 1_000),
+      e.tick(1.1004, 4 * MIN + 1_000),
+      e.tick(1.0998, 5 * MIN + 1_000),
+      e.tick(1.1004, 6 * MIN + 1_000),
+    ];
+    expect(replayed.flatMap((ev) => ev.signals)).toHaveLength(0);
+
+    e.tick(1.1004, 7 * MIN + 1_000);
+    e.tick(1.0998, 8 * MIN + 1_000);
+    expect(e.tick(1.0997, 9 * MIN + 1_000).signals).toHaveLength(1);
+  });
 });
