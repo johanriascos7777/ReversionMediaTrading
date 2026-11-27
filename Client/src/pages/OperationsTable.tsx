@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 type Session = 'asian' | 'european' | 'american'
+type Origin = 'manual' | 'auto'
 import { API_URL } from '@/config/env'
 
 type OperationRow = {
@@ -135,6 +136,12 @@ const SESSION_HOURS: Record<Session, string> = {
 
 const pct = (a: number, b: number) => (b === 0 ? '—' : `${Math.round((a / b) * 100)} %`)
 
+const SOURCE_LABEL: Record<string, string> = {
+  auto: 'Automática',
+  telegram: 'Manual (Telegram)',
+  frontend: 'Manual (panel)',
+}
+
 const DECISION_LABEL: Record<Decision, string> = {
   tomada: 'La tomaste',
   dejada: 'La dejaste pasar',
@@ -168,6 +175,7 @@ export function OperationsTable() {
   const [error, setError] = useState<string | null>(null)
   const [symbol, setSymbol] = useState<string>('')
   const [session, setSession] = useState<Session | ''>('')
+  const [origin, setOrigin] = useState<Origin | ''>('')
 
   const symbols = useMemo(() => Array.from(new Set(allSymbols)).sort(), [allSymbols])
 
@@ -176,6 +184,7 @@ export function OperationsTable() {
       const params = new URLSearchParams()
       if (symbol) params.set('symbol', symbol)
       if (session) params.set('session', session)
+      if (origin) params.set('origin', origin)
       const res = await fetch(`${API_URL}/execution/table?${params}`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const body = await res.json()
@@ -192,7 +201,7 @@ export function OperationsTable() {
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }
-  }, [symbol, session])
+  }, [symbol, session, origin])
 
   useEffect(() => {
     load()
@@ -222,7 +231,15 @@ export function OperationsTable() {
             {(['american', 'asian', 'european'] as Session[]).map((s) => <option key={s} value={s}>{SESSION_LABEL[s]}</option>)}
           </select>
         </label>
-        {(symbol || session) && <span style={{ color: MUTED }}>{rows.length} operaciones · {decisions.length} alertas · el resumen de abajo es solo de este filtro</span>}
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          Origen:
+          <select value={origin} onChange={(e) => setOrigin(e.target.value as Origin | '')} style={select}>
+            <option value="">Todas</option>
+            <option value="manual">Manual</option>
+            <option value="auto">Automática</option>
+          </select>
+        </label>
+        {(symbol || session || origin) && <span style={{ color: MUTED }}>{rows.length} operaciones{origin === 'manual' ? '' : ` · ${decisions.length} alertas`} · el resumen de abajo es solo de este filtro</span>}
       </div>
 
       {summary && (
@@ -300,6 +317,7 @@ export function OperationsTable() {
               <th style={th}>#</th>
               <th style={th}>Par</th>
               <th style={th}>Lado</th>
+              <th style={th}>Origen</th>
               <th style={th}>Apertura</th>
               <th style={th}>Sesión</th>
               <th style={th}>Holgura antes del verde</th>
@@ -317,6 +335,7 @@ export function OperationsTable() {
                 <td style={td}>{r.id}</td>
                 <td style={{ ...td, fontWeight: 700 }}>{r.symbol}</td>
                 <td style={{ ...td, color: r.direction === 'BUY' ? GREEN : RED }}>{r.direction}</td>
+                <td style={td}>{SOURCE_LABEL[r.source] ?? r.source}</td>
                 <td style={td}>{when(r.openedAt)}</td>
                 <td style={td}>{SESSION_LABEL[r.session]}</td>
                 <td style={td}>{r.slackBeforeGreenSec === null ? <span style={{ color: RED }}>nunca llegó a verde</span> : dur(r.slackBeforeGreenSec)}</td>
@@ -348,6 +367,7 @@ export function OperationsTable() {
         </table>
       </div>
 
+      {origin !== 'manual' && (<>
       <h2 style={{ fontSize: 17, fontWeight: 800, margin: '32px 0 4px' }}>Alertas: las que tomaste y las que dejaste pasar</h2>
       <p style={{ fontSize: 12, color: MUTED, margin: '0 0 16px' }}>
         Cada alerta v3 sigue su contrato aunque no la abras. "Contrato" = cuánto habría dado con el tamaño del sistema, en precios de Twelve Data y sin spread. "Real" = USD de Capital.com.
@@ -406,6 +426,7 @@ export function OperationsTable() {
           </tbody>
         </table>
       </div>
+      </>)}
     </div>
   )
 }

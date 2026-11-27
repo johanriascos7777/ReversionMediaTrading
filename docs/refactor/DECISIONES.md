@@ -86,3 +86,11 @@ Ninguna de las dos se aplica antes de la prueba: ELAS-68 no cambia nada en esta 
 | La misión y la visión del proyecto quedan en `README.md`, sección "Misión y visión". | El trader quiere que cualquier persona o agente sepa hacia dónde va el alertador. |
 | En demo las operaciones se dejan correr a propósito, sin cerrarlas, para medir holgura, tiempo en verde, mejor y peor momento. | Es la medición con la que decidirá, cuando opere a mano, qué alertas tomar y cuánto cobrar. |
 | El botón "entro / espero / no entro" y las etiquetas de por qué no entró quedan para cuando pase a manual. | Lo tomó en cuenta, pero no es el momento. |
+
+## 2026-11-26 — Filtro "Origen" en `/tabla`
+
+| Decisión | Motivo |
+|---|---|
+| La tabla de operaciones tiene columna y filtro "Origen" (manual o automática); los resúmenes siguen el filtro. | En modo manual le interesan solo las que él decide tomar. |
+| Con "Manual" se oculta la tabla de alertas; con "Todas" y "Automática" queda como estaba. | En manual era redundante. |
+| Las alertas no tomadas se siguen guardando y siguiendo; solo se ocultan. | Quitar el seguimiento cambiaría cuándo sale la siguiente alerta y se perderían datos para comparar. |

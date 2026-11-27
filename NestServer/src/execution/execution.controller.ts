@@ -58,6 +58,7 @@ export class ExecutionController {
     @Query('limit') limit?: string,
     @Query('symbol') symbol?: string,
     @Query('session') session?: string,
+    @Query('origin') origin?: string,
   ) {
     const n = Math.min(Math.max(Number(limit) || 200, 1), 500);
     const rows = (await this.execution.list(undefined, n)).filter(
@@ -65,10 +66,10 @@ export class ExecutionController {
     );
     const tracking = await this.tracker.tracking(rows);
     const now = new Date();
-    const out: (OperationRow & { session: Session })[] = [];
+    const all: (OperationRow & { session: Session })[] = [];
     for (const r of rows) {
       const phases = await this.tracker.phases(r.id);
-      out.push({
+      all.push({
         ...operationRow(
           {
             id: r.id,
@@ -92,7 +93,13 @@ export class ExecutionController {
         session: sessionOf(r.openedAt),
       });
     }
-    const symbols = [...new Set(out.map((r) => r.symbol))].sort();
+    const symbols = [...new Set(all.map((r) => r.symbol))].sort();
+    const out =
+      origin === 'manual'
+        ? all.filter((r) => r.source !== 'auto')
+        : origin === 'auto'
+          ? all.filter((r) => r.source === 'auto')
+          : all;
     const bySymbol = symbol ? out.filter((r) => r.symbol === symbol) : out;
     const shown = isSession(session)
       ? bySymbol.filter((r) => r.session === session)
