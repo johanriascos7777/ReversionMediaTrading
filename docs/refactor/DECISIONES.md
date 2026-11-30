@@ -108,3 +108,10 @@ Ninguna de las dos se aplica antes de la prueba: ELAS-68 no cambia nada en esta 
 | Decisión | Motivo |
 |---|---|
 | Hacia las 00:39 COT recargó la cuenta demo de Capital.com a 90.000 USD. La última operación anterior es la #135. | Probar si los rechazos "REJECTED" eran por falta de margen. La comprobación está en ELAS-85, con la línea base. |
+
+## 2026-11-30 — v3 Cascada pasa a `main`
+
+| Decisión | Motivo |
+|---|---|
+| `main` avanzó por fast-forward hasta `feature/v3-cascada` (`5e05e19`), sin commit de merge, con la etiqueta `v3-cascada-2026-11-30`. No cambió ninguna alerta: es el mismo código que ya corría. | El trader quiere tener en `main` la versión con la que opera. |
+| `mejorar-algoritmo` y `refactor/alertas-v1-v2` ya estaban contenidas en `main`; borrarlas queda a su criterio. | Ya no tienen nada propio. |
