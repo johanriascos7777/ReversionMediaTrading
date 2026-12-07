@@ -351,6 +351,24 @@ export class ExecutionService {
     return this.view(row);
   }
 
+  async closeGoneFromBroker(row: ExecutionPosition, now: Date) {
+    if (row.status !== 'open') return;
+    row.status = 'closed';
+    row.closedAt = now;
+    row.closeReason = 'ya-cerrada-en-broker';
+    const adapter = this.adapters.get(row.broker);
+    const deal = adapter ? await this.settledDeal(adapter, row) : null;
+    if (deal) {
+      if (deal.level !== null) row.closePrice = deal.level;
+      if (deal.pnl !== null) row.realizedPnl = deal.pnl;
+      if (deal.source) row.closeSource = deal.source;
+      if (deal.at) row.closedAt = deal.at;
+    }
+    console.log(
+      `[Ejecución] #${row.id} ${row.broker} ${row.symbol} ya no estaba en el broker; queda cerrada.`,
+    );
+  }
+
   private async settledDeal(adapter: BrokerAdapter, row: ExecutionPosition) {
     if (!adapter.closedDeal || !row.dealId) return null;
     for (let attempt = 0; attempt < 3; attempt++) {

@@ -89,6 +89,22 @@ describe('ExecutionService', () => {
     expect(await s.openPositionFor('EUR/USD')).toBeNull();
   });
 
+  it('cierra sin enviar orden la que el broker ya cerró y libera el símbolo', async () => {
+    const { em } = memoryEm();
+    const broker = new FakeBroker();
+    const closedAt = new Date(Date.UTC(2026, 11, 2, 3, 10));
+    (broker as any).closedDeal = async () => ({ level: 1.15, pnl: -12.5, source: 'SL', at: closedAt });
+    const s = new ExecutionService(em, [broker, new ManualAdapter()], env);
+    const p = await s.open({ symbol: 'EUR/USD', direction: 'BUY', source: 'frontend' });
+    const row = (await s.openPositionFor('EUR/USD'))!;
+
+    await s.closeGoneFromBroker(row, new Date(Date.UTC(2026, 11, 2, 12, 57)));
+    expect(broker.closed).toHaveLength(0);
+    expect(row).toMatchObject({ status: 'closed', closeReason: 'ya-cerrada-en-broker', closePrice: 1.15, realizedPnl: -12.5, closeSource: 'SL', closedAt });
+    expect(await s.openPositionFor('EUR/USD')).toBeNull();
+    expect(p.id).toBe(row.id);
+  });
+
   it('rechaza símbolos que no están configurados y tamaños fuera de rango', async () => {
     const { em } = memoryEm();
     const s = new ExecutionService(em, [new ManualAdapter()], env);

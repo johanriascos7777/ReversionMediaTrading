@@ -79,6 +79,11 @@ function setup(
   };
   const execution: any = {
     adapter: (id: string) => (id === 'fake' ? adapter : undefined),
+    closeGoneFromBroker: jest.fn(async (r: any, now: Date) => {
+      r.status = 'closed';
+      r.closedAt = now;
+      r.closeReason = 'ya-cerrada-en-broker';
+    }),
   };
   const tracker = new ExecutionTrackerService(
     em,
@@ -102,6 +107,7 @@ function setup(
   };
   return {
     row,
+    execution,
     tracker,
     phases,
     samples,
@@ -165,8 +171,8 @@ describe('ExecutionTrackerService', () => {
     );
   });
 
-  it('si el broker la cerró (SL), tras 3 lecturas sin verla deja de seguirla', async () => {
-    const { row, tracker, phases, mark, setMarks } = setup({});
+  it('si el broker la cerró (SL), tras 3 lecturas sin verla deja de seguirla y la cierra', async () => {
+    const { row, execution, tracker, phases, mark, setMarks } = setup({});
     mark(1.12327, 1.12334, -0.2);
     await tracker.tick(at(5));
     setMarks([]);
@@ -178,7 +184,9 @@ describe('ExecutionTrackerService', () => {
     expect(phases.every((p) => p.endedAt?.getTime() === at(5).getTime())).toBe(
       true,
     );
-    expect(row.status).toBe('open');
+    expect(execution.closeGoneFromBroker).toHaveBeenCalledTimes(1);
+    expect(execution.closeGoneFromBroker).toHaveBeenCalledWith(row, at(14));
+    expect(row.status).toBe('closed');
   });
 
   it('EUR/GBP convierte el modelo de 1 pip a USD con GBP/USD', async () => {

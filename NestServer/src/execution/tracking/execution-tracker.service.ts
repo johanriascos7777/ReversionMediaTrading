@@ -115,7 +115,7 @@ export class ExecutionTrackerService
       for (const row of rows) {
         const mark = this.findMark(marks, row);
         if (!mark) {
-          this.handleMissing(row, openPhases, now);
+          await this.handleMissing(row, openPhases, now);
           continue;
         }
         this.missing.delete(row.id);
@@ -138,7 +138,7 @@ export class ExecutionTrackerService
     );
   }
 
-  private handleMissing(
+  private async handleMissing(
     row: ExecutionPosition,
     openPhases: ExecutionPnlPhase[],
     now: Date,
@@ -153,6 +153,7 @@ export class ExecutionTrackerService
     console.log(
       `[Seguimiento] #${row.id} ${row.symbol} ya no está abierta en ${row.broker}; se deja de seguir.`,
     );
+    await this.execution.closeGoneFromBroker(row, now);
   }
 
   private async track(
