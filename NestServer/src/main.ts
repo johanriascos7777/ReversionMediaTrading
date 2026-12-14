@@ -3,6 +3,7 @@ dotenv.config();
 
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { MarketService } from './market/market.service';
 import { WsAdapter } from '@nestjs/platform-ws';
 import { MikroORM } from '@mikro-orm/core';
 
@@ -53,6 +54,9 @@ async function bootstrap() {
   const PORT = parseInt(process.env.PORT ?? '8082');
   await app.listen(PORT);
   console.log(`[Main] NestServer escuchando en: http://localhost:${PORT}`);
+
+  // La tabla ya puede consultar MySQL mientras se carga el historial de mercado.
+  await app.get(MarketService).startScheduler();
   console.log(`[Main] WebSocket disponible en: ws://localhost:${PORT}`);
 }
 bootstrap();

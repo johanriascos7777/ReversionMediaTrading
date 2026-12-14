@@ -31,6 +31,8 @@ export type PhaseView = {
 
 export type ModelSummary = {
   current: PhaseView | null
+  greenPhases: number
+  lastPnl: number | null
   phases: number
   redSec: number
   greenSec: number
@@ -50,8 +52,8 @@ export type ExecutionPosition = {
   symbol: string
   direction: 'BUY' | 'SELL'
   size: number
-  status: 'open' | 'closed' | 'failed'
-  source: 'frontend' | 'telegram' | 'auto'
+  status: 'open' | 'closed' | 'failed' | 'pending'
+  source: 'frontend' | 'telegram' | 'auto' | 'dev-exp'
   alertLogId: number | null
   openPrice: number | null
   stopLevel: number | null
@@ -85,38 +87,13 @@ async function readError(res: Response): Promise<string> {
   }
 }
 
-export async function fetchPhases(id: number): Promise<Record<PnlModel, PhaseView[]>> {
-  const res = await fetch(`${API_URL}/execution/positions/${id}/phases`)
+export async function fetchPhases(id: number, signal?: AbortSignal): Promise<Record<PnlModel, PhaseView[]>> {
+  const res = await fetch(`${API_URL}/execution/positions/${id}/phases`, { signal })
   if (!res.ok) throw new Error(await readError(res))
   return res.json()
 }
 
 export type PhasesByModel = Record<PnlModel, PhaseView[]>
-
-export function usePhases(ids: number[], refreshMs = 15_000) {
-  const [phases, setPhases] = useState<Record<number, PhasesByModel>>({})
-  const key = ids.join(',')
-
-  useEffect(() => {
-    let alive = true
-    const load = async () => {
-      const list = key ? key.split(',').map(Number) : []
-      const entries = await Promise.all(list.map(async (id) => [id, await fetchPhases(id).catch(() => null)] as const))
-      if (!alive) return
-      const next: Record<number, PhasesByModel> = {}
-      for (const [id, data] of entries) if (data) next[id] = data
-      setPhases(next)
-    }
-    void load()
-    const timer = setInterval(load, refreshMs)
-    return () => {
-      alive = false
-      clearInterval(timer)
-    }
-  }, [key, refreshMs])
-
-  return phases
-}
 
 export function useClosedPositions(limit = 30, refreshMs = 30_000) {
   const [positions, setPositions] = useState<ExecutionPosition[]>([])

@@ -50,6 +50,7 @@ const num = (v: unknown): number | null =>
 
 @Injectable()
 export class ExecutionService {
+  private readonly startedAt = Date.now();
   private readonly adapters = new Map<string, BrokerAdapter>();
   private readonly busySymbols = new Set<string>();
   readonly symbols: string[];
@@ -198,6 +199,25 @@ export class ExecutionService {
         );
 
       const em = this.em.fork();
+      if (await em.findOne(ExecutionPosition, { symbol, status: 'pending' }))
+        throw new ExecutionError('Apertura anterior pendiente de conciliación', 409);
+      if (input.pendingSignalId && await em.findOne(ExecutionPosition, { pendingSignalId: input.pendingSignalId, status: { $ne: 'failed' } }))
+        throw new ExecutionError('La alerta ya tiene una operación registrada', 409);
+      if (input.alertLogId) {
+        const alert = await em.findOne(AlertLog, input.alertLogId);
+        if (alert?.createdAt && alert.createdAt.getTime() < this.startedAt)
+          throw new ExecutionError('La alerta es anterior al arranque del servidor', 409);
+        if (await em.findOne(ExecutionPosition, { alertLogId: input.alertLogId, status: { $ne: 'failed' } }))
+          throw new ExecutionError('La alerta ya tiene una operación registrada', 409);
+      }
+      if (input.source === 'dev-exp' && adapter.live)
+        throw new ExecutionError('Los experimentos requieren una cuenta demo', 400);
+      if (adapter.positions) {
+        const positions = await adapter.positions();
+        const epic = adapter.epicFor?.(symbol) ?? symbol.replace('/', '');
+        if (positions.some(p => p.brokerSymbol === epic))
+          throw new ExecutionError(`Capital.com ya tiene una posición en ${symbol}`, 409);
+      }
       const row = new ExecutionPosition();
       row.broker = adapter.id;
       row.live = adapter.live;
@@ -211,6 +231,17 @@ export class ExecutionService {
       row.profitLevel = input.profitLevel;
       row.openedAt = new Date(Date.now());
 
+      row.activeSymbol = symbol;
+      row.status = 'pending';
+      em.persist(row);
+      try {
+        await em.flush();
+      } catch (err) {
+        if (err instanceof Error && 'code' in err && err.code === 'ER_DUP_ENTRY')
+          throw new ExecutionError(`Otra solicitud ya reservó ${symbol}`, 409);
+        throw err;
+      }
+
       try {
         const res = await adapter.open({
           symbol,
@@ -219,7 +250,7 @@ export class ExecutionService {
           stopLevel: input.stopLevel,
           profitLevel: input.profitLevel,
         });
-        row.status = 'open';
+        row.status = res.confirmed ? 'open' : 'pending';
         row.brokerSymbol = res.brokerSymbol;
         row.dealId = res.dealId ?? undefined;
         row.dealReference = res.dealReference ?? undefined;
@@ -228,19 +259,20 @@ export class ExecutionService {
           row.note =
             'El broker no confirmó a tiempo: revisar en la plataforma antes de abrir otra.';
       } catch (err) {
-        row.status = 'failed';
+        if (err instanceof BrokerError && err.status === 400) {
+          row.status = 'failed';
+          row.activeSymbol = null;
+        }
         row.note = String(err instanceof Error ? err.message : err).slice(
           0,
           255,
         );
-        em.persist(row);
         await em.flush();
         throw new ExecutionError(
           row.note,
           err instanceof BrokerError ? 502 : 500,
         );
       }
-      em.persist(row);
       await em.flush();
       console.log(
         `[Ejecución] #${row.id} ${adapter.id} ${symbol} ${input.direction} ${size} abierta (${input.source}).`,
@@ -259,6 +291,8 @@ export class ExecutionService {
     const signal = await em.findOne(PendingSignal, pendingSignalId);
     if (!signal)
       throw new ExecutionError(`La alerta #${pendingSignalId} no existe`, 404);
+    if (signal.createdAt && new Date(signal.createdAt).getTime() < this.startedAt)
+      throw new ExecutionError('La alerta es anterior al arranque del servidor', 409);
     const log = await em.findOne(AlertLog, { pendingSignalId });
     const contract = log?.features?.contract as
       | { size?: number; target?: number }
@@ -320,6 +354,8 @@ export class ExecutionService {
         `El broker ${row.broker} ya no está configurado; no se puede cerrar desde aquí`,
         409,
       );
+    if (adapter.live !== row.live)
+      throw new ExecutionError('La cuenta configurada cambió de entorno', 409);
     let res;
     try {
       res = await adapter.close({
@@ -333,11 +369,14 @@ export class ExecutionService {
         err instanceof BrokerError ? 502 : 500,
       );
     }
+    const deal = await this.settledDeal(adapter, row);
+    if (res.alreadyClosed && !deal)
+      throw new ExecutionError('Cierre pendiente de verificar en el historial del bróker', 409);
+    row.activeSymbol = null;
     row.status = 'closed';
     row.closedAt = new Date(Date.now());
     row.closePrice = res.level ?? undefined;
     row.closeReason = res.alreadyClosed ? 'ya-cerrada-en-broker' : reason;
-    const deal = await this.settledDeal(adapter, row);
     if (deal) {
       if (deal.level !== null) row.closePrice = deal.level;
       if (deal.pnl !== null) row.realizedPnl = deal.pnl;
@@ -353,11 +392,13 @@ export class ExecutionService {
 
   async closeGoneFromBroker(row: ExecutionPosition, now: Date) {
     if (row.status !== 'open') return;
+    const adapter = this.adapters.get(row.broker);
+    const deal = adapter ? await this.settledDeal(adapter, row) : null;
+    if (!deal) return;
+    row.activeSymbol = null;
     row.status = 'closed';
     row.closedAt = now;
     row.closeReason = 'ya-cerrada-en-broker';
-    const adapter = this.adapters.get(row.broker);
-    const deal = adapter ? await this.settledDeal(adapter, row) : null;
     if (deal) {
       if (deal.level !== null) row.closePrice = deal.level;
       if (deal.pnl !== null) row.realizedPnl = deal.pnl;
@@ -397,6 +438,7 @@ export class ExecutionService {
       id: r.id,
       broker: r.broker,
       brokerLabel: this.adapters.get(r.broker)?.label ?? r.broker,
+      accountStatus: r.live ? 'Real' : r.source === 'dev-exp' ? 'dev-exp' : 'Demo',
       live: r.live,
       symbol: r.symbol,
       direction: r.direction,

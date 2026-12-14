@@ -147,6 +147,13 @@ describe('CapitalAdapter', () => {
     ]);
   });
 
+  it.each([{}, { positions: [{ position: { dealId: 'd' }, market: { epic: 'EURUSD' } }] }])(
+    'un inventario incompleto impide interpretar la cuenta como vacía', async body => {
+      const { fn } = fakeFetch([login, c => c.url.endsWith('/positions') ? { status: 200, body } : null]);
+      await expect(new CapitalAdapter(config, fn).positions()).rejects.toThrow('Inventario');
+    },
+  );
+
   it('lee cotizaciones por símbolo desde marketDetails', async () => {
     const { fn, calls } = fakeFetch([
       login,
@@ -187,6 +194,28 @@ describe('CapitalAdapter.closedDeal', () => {
     const deal = await a.closedDeal('pos-1', new Date('2026-11-13T06:25:46Z'));
     expect(deal).toEqual({ level: 1.32314, pnl: 18.56, source: 'TP', at: new Date('2026-11-13T06:39:51.962Z') });
     expect(calls.find((c) => c.url.includes('activity'))?.url).toContain('from=2026-11-13T06:24:46&to=2026-11-13T06:59:59');
+  });
+
+  it('recupera un cierre del viernes tras un reinicio el lunes', async () => {
+    const { fn, calls } = fakeFetch([
+      login,
+      c => {
+        if (c.url.includes('/history/transactions')) return { status: 200, body: { transactions: [] } };
+        if (!c.url.includes('/history/activity')) return null;
+        const from = new URL(c.url).searchParams.get('from')!;
+        const to = new URL(c.url).searchParams.get('to')!;
+        const at = '2026-12-11T20:10:00';
+        const activities = from <= at && at <= to
+          ? [{ dealId: 'd', type: 'POSITION', dateUTC: at, details: { openPrice: 1, level: 2 } }]
+          : [];
+        return { status: 200, body: { activities } };
+      },
+    ]);
+    const adapter = new CapitalAdapter(config, fn, async () => {}, () => Date.parse('2026-12-14T12:00:00Z'));
+    expect(await adapter.closedDeal('d', new Date('2026-12-11T10:00:00Z'))).toMatchObject({
+      level: 2, at: new Date('2026-12-11T20:10:00Z'),
+    });
+    expect(calls.filter(c => c.url.includes('/history/activity')).length).toBeGreaterThan(1);
   });
 
   it('devuelve null si el cierre todavía no aparece', async () => {

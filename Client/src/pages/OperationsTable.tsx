@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+import { OperationPhases, type PhasePosition } from '@/components/audit/OperationPhases'
+import { AuditEditor } from '@/components/audit/AuditEditor'
+import { auditLabels, getAuditStatuses } from '@/components/audit/storage'
+import type { AuditStatus } from '@/components/audit/storage'
 
 type Session = 'asian' | 'european' | 'american'
 type Origin = 'manual' | 'auto'
 import { API_URL } from '@/config/env'
 
-type OperationRow = {
-  id: number
-  symbol: string
-  direction: 'BUY' | 'SELL'
+type OperationRow = PhasePosition & {
   size: number
-  status: string
+  accountStatus: string
   source: string
   alertLogId: number | null
-  openedAt: string
-  closedAt: string | null
   totalSec: number
   slackBeforeGreenSec: number | null
   bestUsd: number | null
@@ -107,6 +107,7 @@ const usd = (n: number | null) => (n === null ? '—' : `${n > 0 ? '+' : ''}${n.
 const color = (n: number | null) => (n === null ? MUTED : n > 0 ? GREEN : n < 0 ? RED : MUTED)
 
 const closeLabel = (r: OperationRow) => {
+  if (r.status === 'pending') return 'por confirmar'
   if (r.resultLive) return 'abierta'
   if (r.closeSource === 'TP') return 'objetivo (TP)'
   if (r.closeSource === 'SL') return 'stop (SL)'
@@ -167,6 +168,8 @@ const td: React.CSSProperties = { padding: '8px 10px', fontSize: 13, borderBotto
 
 export function OperationsTable() {
   const [rows, setRows] = useState<OperationRow[]>([])
+  const requestNumber = useRef(0)
+  const [inventoryNotice, setInventoryNotice] = useState('')
   const [summary, setSummary] = useState<Summary | null>(null)
   const [decisions, setDecisions] = useState<DecisionRow[]>([])
   const [groups, setGroups] = useState<Record<Decision, DecisionGroup> | null>(null)
@@ -177,9 +180,34 @@ export function OperationsTable() {
   const [session, setSession] = useState<Session | ''>('')
   const [origin, setOrigin] = useState<Origin | ''>('')
 
+  const [phaseId, setPhaseId] = useState<number | null>(null)
+  const phasePosition = rows.find(row => row.id === phaseId)
+  const [activeAudit, setActiveAudit] = useState<{ row: string; key: string; title: string } | null>(null)
+  const [auditStatuses, setAuditStatuses] = useState<Record<string, AuditStatus>>({})
+  const [auditReadError, setAuditReadError] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    getAuditStatuses().then(statuses => {
+      if (active) setAuditStatuses(current => ({ ...statuses, ...current }))
+    }).catch(() => { if (active) setAuditReadError(true) })
+    return () => { active = false }
+  }, [])
+
+  function auditCell(row: string, key: string, title: string) {
+    const status = auditStatuses[key]
+    const label = `Auditar ${title}${status ? ' · ' + auditLabels[status] : ''}`
+    return <td className="audit-column">
+      <button className="audit-trigger" data-status={status} title={label} aria-label={label}
+        aria-haspopup="dialog" aria-expanded={activeAudit?.row === row}
+        onClick={event => { event.stopPropagation(); setActiveAudit({ row, key, title }) }}>🔎</button>
+    </td>
+  }
+
   const symbols = useMemo(() => Array.from(new Set(allSymbols)).sort(), [allSymbols])
 
   const load = useCallback(async () => {
+    const request = ++requestNumber.current
     try {
       const params = new URLSearchParams()
       if (symbol) params.set('symbol', symbol)
@@ -188,17 +216,20 @@ export function OperationsTable() {
       const res = await fetch(`${API_URL}/execution/table?${params}`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const body = await res.json()
-      setRows(body.rows)
-      setSummary(body.summary)
-      setBySession(body.bySession ?? [])
       const dres = await fetch(`${API_URL}/execution/decisions?${params}`)
       if (!dres.ok) throw new Error(`HTTP ${dres.status}`)
       const dbody = await dres.json()
+      if (request !== requestNumber.current) return
+      setInventoryNotice(body.inventoryNotice ?? '')
+      setRows(body.rows)
+      setSummary(body.summary)
+      setBySession(body.bySession ?? [])
       setDecisions(dbody.rows)
       setGroups(dbody.groups)
       setAllSymbols([...(body.symbols ?? []), ...(dbody.symbols ?? [])])
       setError(null)
     } catch (err) {
+      if (request !== requestNumber.current) return
       setError(err instanceof Error ? err.message : String(err))
     }
   }, [symbol, session, origin])
@@ -206,7 +237,7 @@ export function OperationsTable() {
   useEffect(() => {
     load()
     const t = setInterval(load, 15000)
-    return () => clearInterval(t)
+    return () => { clearInterval(t); requestNumber.current++ }
   }, [load])
 
   return (
@@ -307,6 +338,8 @@ export function OperationsTable() {
           </table>
         </div>
       )}
+      {auditReadError && <p role="alert">No se pudieron leer los estados de auditoría guardados en este navegador.</p>}
+      {inventoryNotice && <p role="status">{inventoryNotice}</p>}
       {error && <p style={{ color: RED, fontSize: 13 }}>No se pudo cargar: {error}</p>}
 
 
@@ -314,9 +347,11 @@ export function OperationsTable() {
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead>
             <tr>
+              <th className="audit-column" scope="col" aria-label="Auditoría" title="Auditoría">🔎</th>
               <th style={th}>#</th>
               <th style={th}>Par</th>
               <th style={th}>Lado</th>
+              <th style={th}>Status</th>
               <th style={th}>Origen</th>
               <th style={th}>Apertura</th>
               <th style={th}>Sesión</th>
@@ -331,30 +366,38 @@ export function OperationsTable() {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} style={{ background: r.resultLive ? 'rgba(37,99,235,0.08)' : undefined }}>
+              <tr key={r.id} onClick={() => setPhaseId(r.id)} className={activeAudit?.row === `op-${r.id}` ? 'operation-row audit-active' : 'operation-row'} style={{ background: r.resultLive ? 'rgba(37,99,235,0.08)' : undefined }}>
+                {auditCell(`op-${r.id}`, r.alertLogId != null ? `alert-${r.alertLogId}` : `op-${r.id}`, `operación #${r.id} · ${r.symbol}`)}
                 <td style={td}>{r.id}</td>
                 <td style={{ ...td, fontWeight: 700 }}>{r.symbol}</td>
                 <td style={{ ...td, color: r.direction === 'BUY' ? GREEN : RED }}>{r.direction}</td>
+                <td style={td}>{r.accountStatus}</td>
                 <td style={td}>{SOURCE_LABEL[r.source] ?? r.source}</td>
                 <td style={td}>{when(r.openedAt)}</td>
                 <td style={td}>{SESSION_LABEL[r.session]}</td>
-                <td style={td}>{r.slackBeforeGreenSec === null ? <span style={{ color: RED }}>nunca llegó a verde</span> : dur(r.slackBeforeGreenSec)}</td>
+                <td style={td}>{r.status === 'pending' ? '—' : r.slackBeforeGreenSec === null ? <span style={{ color: RED }}>nunca llegó a verde</span> : dur(r.slackBeforeGreenSec)}</td>
                 <td style={td}>
-                  {r.bestUsd === null ? '—' : (
-                    <>
-                      <b style={{ color: GREEN }}>{usd(r.bestUsd)}</b>
-                      <span style={{ color: MUTED }}> a las {when(r.bestAt)} ({dur(r.bestAfterSec)})</span>
-                    </>
-                  )}
+                  <button type="button" className="operation-moment" aria-haspopup="dialog"
+                    title="Ver historial de fases" aria-label={`Mejor momento · ver fases de la operación #${r.id}`}>
+                    {r.bestUsd === null ? '—' : (
+                      <>
+                        <b style={{ color: GREEN }}>{usd(r.bestUsd)}</b>
+                        <span style={{ color: MUTED }}> a las {when(r.bestAt)} ({dur(r.bestAfterSec)})</span>
+                      </>
+                    )}
+                  </button>
                 </td>
                 <td style={td}>{r.greenPhases === 0 ? '—' : `${dur(r.greenSec)} · ${r.greenPhases} ${r.greenPhases === 1 ? 'tramo' : 'tramos'}`}</td>
                 <td style={td}>
-                  {r.worstUsd === null ? '—' : (
-                    <>
-                      <b style={{ color: RED }}>{usd(r.worstUsd)}</b>
-                      <span style={{ color: MUTED }}> a las {when(r.worstAt)}</span>
-                    </>
-                  )}
+                  <button type="button" className="operation-moment" aria-haspopup="dialog"
+                    title="Ver historial de fases" aria-label={`Peor momento · ver fases de la operación #${r.id}`}>
+                    {r.worstUsd === null ? '—' : (
+                      <>
+                        <b style={{ color: RED }}>{usd(r.worstUsd)}</b>
+                        <span style={{ color: MUTED }}> a las {when(r.worstAt)}</span>
+                      </>
+                    )}
+                  </button>
                 </td>
                 <td style={{ ...td, fontWeight: 700, color: color(r.resultUsd) }}>
                   {usd(r.resultUsd)}{r.resultLive ? ' (en vivo)' : ''}
@@ -392,6 +435,7 @@ export function OperationsTable() {
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead>
             <tr>
+              <th className="audit-column" scope="col" aria-label="Auditoría" title="Auditoría">🔎</th>
               <th style={th}>Alerta</th>
               <th style={th}>Hora</th>
               <th style={th}>Sesión</th>
@@ -408,7 +452,8 @@ export function OperationsTable() {
           </thead>
           <tbody>
             {decisions.map((r) => (
-              <tr key={r.alertId}>
+              <tr key={r.alertId} className={activeAudit?.row === `alert-${r.alertId}` ? 'audit-active' : undefined}>
+                {auditCell(`alert-${r.alertId}`, `alert-${r.alertId}`, `alerta #${r.alertId} · ${r.symbol}`)}
                 <td style={td}>{r.alertId}{r.positionId !== null ? <span style={{ color: MUTED }}> · op #{r.positionId}</span> : null}</td>
                 <td style={td}>{when(r.at)}</td>
                 <td style={td}>{SESSION_LABEL[r.session]}</td>
@@ -427,6 +472,12 @@ export function OperationsTable() {
         </table>
       </div>
       </>)}
+      {phasePosition && <OperationPhases key={phasePosition.id} position={phasePosition} onClose={() => setPhaseId(null)} />}
+      {activeAudit && <AuditEditor key={activeAudit.key} auditKey={activeAudit.key} title={activeAudit.title}
+        onClose={() => setActiveAudit(null)} onSaved={status => {
+          setAuditStatuses(current => ({ ...current, [activeAudit.key]: status }))
+          setActiveAudit(null)
+        }} />}
     </div>
   )
 }

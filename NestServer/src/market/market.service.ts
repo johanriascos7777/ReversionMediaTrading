@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit, OnModuleDestroy, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, Inject, forwardRef } from '@nestjs/common';
 import { EventEmitter } from 'events';
 import https from 'https';
 import http from 'http';
@@ -95,7 +95,7 @@ export class SymbolState {
   }
 }
 @Injectable()
-export class MarketService implements OnModuleInit, OnModuleDestroy {
+export class MarketService implements OnModuleDestroy {
   public readonly events = new EventEmitter();
 
   // Configuración
@@ -170,7 +170,7 @@ export class MarketService implements OnModuleInit, OnModuleDestroy {
     return this.keyPool.getKeysPoolStatus();
   }
 
-  async onModuleInit() {
+  async startScheduler() {
     console.log('[MarketService] Inicializando...');
     console.log('╔════════════════════════════════════╗');
     console.log('║   Elasticity System — NestJS       ║');

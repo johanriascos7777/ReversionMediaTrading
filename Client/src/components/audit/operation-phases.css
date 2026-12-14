@@ -1,0 +1,29 @@
+.operation-phases {
+  color-scheme: dark;
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  max-height: 85dvh;
+  box-sizing: border-box;
+  margin: auto;
+  padding: 16px;
+  overflow: auto;
+  color: #e5e7eb;
+  background: #141820;
+  border: 1px solid #424a55;
+  border-radius: 10px;
+}
+.operation-phases::backdrop { background: rgba(0, 0, 0, .55); }
+.operation-phases header, .phase-models { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+.operation-phases header { align-items: center; justify-content: space-between; }
+.operation-phases h2 { margin: 0; font-size: 16px; }
+.operation-phases p { font-size: 13px; color: #b6bfcc; }
+.operation-phases button { padding: 5px 10px; border: 1px solid #49515d; border-radius: 5px; background: #26303c; color: inherit; cursor: pointer; }
+.phase-models section { max-width: 100%; font-family: monospace; }
+.phase-models h3 { margin: 0 0 6px; font-size: 13px; }
+.phase-scroll { overflow-x: auto; }
+.operation-moment {
+  font: inherit; padding: 3px 0; color: inherit; background: transparent; border: 0;
+  text-align: left; text-decoration: underline dotted; text-underline-offset: 4px; cursor: pointer;
+}
+.operation-row { cursor: pointer; }
+.operation-row:hover > td { background-color: rgba(255, 255, 255, .04); }

@@ -16,7 +16,7 @@ function memoryEm(seed: { signals?: any[]; logs?: any[] } = {}) {
   const positions: ExecutionPosition[] = [];
   const pending: ExecutionPosition[] = [];
   const match = (row: any, where: any) =>
-    typeof where === 'number' ? row.id === where : Object.entries(where).every(([k, v]) => row[k] === v);
+    typeof where === 'number' ? row.id === where : Object.entries(where).every(([k, v]) => (v && typeof v === "object" && "$ne" in v ? row[k] !== v.$ne : row[k] === v));
   const table = (entity: any): any[] =>
     entity === ExecutionPosition ? positions : entity === PendingSignal ? seed.signals ?? [] : entity === AlertLog ? seed.logs ?? [] : [];
   const em: any = {
@@ -120,6 +120,69 @@ describe('ExecutionService', () => {
     await expect(s.open({ symbol: 'GBP/USD', direction: 'SELL', source: 'frontend' })).rejects.toMatchObject({ status: 502 });
     expect(positions[0]).toMatchObject({ status: 'failed', note: 'rechazada' });
     expect(await s.openPositionFor('GBP/USD')).toBeNull();
+  });
+
+  it('conserva la reserva tras pérdida de respuesta y reinicio', async () => {
+    const { em, positions } = memoryEm();
+    const broker = new FakeBroker();
+    const send = jest.spyOn(broker, 'open').mockImplementation(async () => {
+      expect(positions[0].status).toBe('pending');
+      throw new Error('desconexión');
+    });
+    const input = { symbol: 'EUR/USD', direction: 'BUY', source: 'frontend' } as const;
+    await expect(new ExecutionService(em, [broker], env).open(input)).rejects.toThrow('desconexión');
+    await expect(new ExecutionService(em, [broker], env).open(input)).rejects.toMatchObject({ status: 409 });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['ocupado', 'desconectado'])('bloquea apertura con inventario %s', async mode => {
+    const { em, positions } = memoryEm();
+    const broker = Object.assign(new FakeBroker(), { positions: async () => {
+      if (mode === 'desconectado') throw new Error('sin conexión');
+      return [{ brokerSymbol: 'EURUSD' } as any];
+    } });
+    await expect(new ExecutionService(em, [broker], env).open({ symbol: 'EUR/USD', direction: 'BUY', source: 'auto' })).rejects.toThrow();
+    expect(broker.opened).toHaveLength(0);
+    expect(positions).toHaveLength(0);
+  });
+
+  it('mantiene abierta la fila sin evidencia de cierre', async () => {
+    const { em, positions } = memoryEm();
+    const service = new ExecutionService(em, [new FakeBroker()], env);
+    await service.open({ symbol: 'EUR/USD', direction: 'BUY', source: 'dev-exp' });
+    await service.closeGoneFromBroker(positions[0], new Date());
+    expect((await service.list())[0]).toMatchObject({ status: 'open', accountStatus: 'dev-exp' });
+  });
+
+  it('rechaza señales previas al reinicio', async () => {
+    const { em } = memoryEm({ signals: [{id: 1, createdAt: new Date(0)}] });
+    await expect(new ExecutionService(em, [new FakeBroker()], env).openFromSignal(1)).rejects.toMatchObject({status: 409});
+  });
+
+  it('no envía la orden si MySQL falla al reservar', async () => {
+    const { em } = memoryEm();
+    em.flush = async () => { throw new Error('MySQL caído'); };
+    const broker = new FakeBroker();
+    await expect(new ExecutionService(em, [broker], env).open({ symbol: 'EUR/USD', direction: 'BUY', source: 'auto' })).rejects.toThrow('MySQL');
+    expect(broker.opened).toHaveLength(0);
+  });
+
+  it('rechaza el reenvío de una alerta incluso después del cierre', async () => {
+    const { em } = memoryEm();
+    const broker = new FakeBroker();
+    const service = new ExecutionService(em, [broker], env);
+    const input = { symbol: 'EUR/USD', direction: 'BUY', source: 'auto', alertLogId: 9 } as const;
+    const opened = await service.open(input);
+    await service.close(opened.id);
+    await expect(service.open(input)).rejects.toMatchObject({ status: 409 });
+    expect(broker.opened).toHaveLength(1);
+  });
+
+  it('impide experimentos en cuenta real', async () => {
+    const { em } = memoryEm();
+    const broker = Object.assign(new FakeBroker(), {live: true});
+    await expect(new ExecutionService(em, [broker], env).open({symbol: 'EUR/USD', direction: 'BUY', source: 'dev-exp'})).rejects.toMatchObject({status: 400});
+    expect(broker.opened).toHaveLength(0);
   });
 
   it('abre desde una alerta con su SL y la enlaza al alert_log', async () => {

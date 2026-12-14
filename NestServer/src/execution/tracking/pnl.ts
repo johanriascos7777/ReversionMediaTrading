@@ -134,6 +134,8 @@ export function phaseView(p: PhaseFields, now: Date): PhaseView {
 export type ModelSummary = {
   current: PhaseView | null;
   phases: number;
+  greenPhases: number;
+  lastPnl: number | null;
   redSec: number;
   greenSec: number;
   firstGreenAfterSec: number | null;
@@ -148,6 +150,8 @@ export function summarize(
   return {
     current: ordered.find((p) => !p.endedAt) ?? null,
     phases: ordered.length,
+    greenPhases: ordered.filter((p) => p.state === 'green').length,
+    lastPnl: ordered[ordered.length - 1]?.lastPnl ?? null,
     redSec: ordered
       .filter((p) => p.state === 'red')
       .reduce((s, p) => s + p.durationSec, 0),

@@ -1,7 +1,7 @@
 import { Entity, PrimaryKey, Property } from '@mikro-orm/decorators/legacy';
 
-export type ExecutionStatus = 'open' | 'closed' | 'failed';
-export type ExecutionSource = 'frontend' | 'telegram' | 'auto';
+export type ExecutionStatus = 'open' | 'closed' | 'failed' | 'pending';
+export type ExecutionSource = 'frontend' | 'telegram' | 'auto' | 'dev-exp';
 
 @Entity({ tableName: 'execution_position' })
 export class ExecutionPosition {
@@ -16,6 +16,9 @@ export class ExecutionPosition {
 
   @Property({ length: 20 })
   symbol!: string;
+
+  @Property({ type: 'string', length: 20, nullable: true, unique: true })
+  activeSymbol?: string | null;
 
   @Property({ length: 30, nullable: true, fieldName: 'broker_symbol' })
   brokerSymbol?: string;

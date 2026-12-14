@@ -1,6 +1,6 @@
-import { Fragment, useState } from 'react'
-import { useClosedPositions, usePhases } from '../hooks/useExecution'
-import type { useExecution, ExecutionPosition, ModelSummary, OpenOrder, PhasesByModel, PhaseView, PnlModel } from '../hooks/useExecution'
+import { useState } from 'react'
+import { useClosedPositions } from '../hooks/useExecution'
+import type { useExecution, ExecutionPosition, ModelSummary, OpenOrder } from '../hooks/useExecution'
 
 const cell: React.CSSProperties = { padding: '6px 8px', borderBottom: '1px solid rgba(255,255,255,0.05)', whiteSpace: 'nowrap' }
 const head: React.CSSProperties = { ...cell, color: '#6b7280', fontWeight: 600, fontSize: 11, textTransform: 'uppercase', textAlign: 'left' }
@@ -27,7 +27,6 @@ const button = (bg: string, active = true): React.CSSProperties => ({
 const decimals = (symbol: string) => (symbol.includes('JPY') ? 3 : 5)
 const price = (symbol: string, n: number | null) => (n === null ? '—' : n.toFixed(decimals(symbol)))
 const optional = (v: string) => (v.trim() === '' ? undefined : Number(v))
-const pipFactor = (symbol: string) => (symbol.includes('JPY') ? 100 : 10_000)
 const dur = (sec: number) => {
   const h = Math.floor(sec / 3600)
   const m = Math.floor((sec % 3600) / 60)
@@ -37,23 +36,12 @@ const dur = (sec: number) => {
 const usd = (n: number) => `${n > 0 ? '+' : ''}${Math.abs(n) < 0.01 && n !== 0 ? n.toFixed(3) : n.toFixed(2)} USD`
 const stamp = (iso: string) =>
   new Date(iso).toLocaleString('es-CO', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-const MODELS: { id: PnlModel; label: string }[] = [
-  { id: 'capital', label: 'Spread de Capital.com' },
-  { id: 'pip1', label: 'Spread de 1 pip' },
-]
-
-function Blocks({ phases }: { phases: PhaseView[] | undefined }) {
-  if (!phases) return null
-  const red = phases.filter((ph) => ph.state === 'red').length
-  const green = phases.filter((ph) => ph.state === 'green').length
-  return (
-    <span style={{ color: '#d1d5db' }} title={`${red} bloques en holgura y ${green} en ganancia`}>
-      🔴×{red} 🟢×{green}
-    </span>
-  )
+function Blocks({ summary }: { summary: ModelSummary }) {
+  if (summary.greenPhases == null) return <>{summary.phases} bloques</>
+  return <span style={{ color: '#d1d5db' }}>🔴×{summary.phases - summary.greenPhases} 🟢×{summary.greenPhases}</span>
 }
 
-function PnlCell({ value, summary, phases }: { value: number | undefined; summary: ModelSummary | undefined; phases: PhaseView[] | undefined }) {
+function PnlCell({ value, summary }: { value: number | undefined; summary: ModelSummary | undefined }) {
   const current = summary?.current
   if (!summary || !current) return <td style={cell}>—</td>
   const green = current.state === 'green'
@@ -64,71 +52,8 @@ function PnlCell({ value, summary, phases }: { value: number | undefined; summar
   return (
     <td style={{ ...cell, color: green ? '#34d399' : '#f87171' }} title={title}>
       <div>{green ? '🟢' : '🔴'} {usd(pnl)} · {dur(current.durationSec)}</div>
-      <div style={{ fontSize: 11, marginTop: 2 }}><Blocks phases={phases} /></div>
+      <div style={{ fontSize: 11, marginTop: 2 }}><Blocks summary={summary} /></div>
     </td>
-  )
-}
-
-function PhaseTable({ phases }: { phases: PhaseView[] }) {
-  if (phases.length === 0) return <p style={{ margin: 0, color: '#6b7280' }}>Sin datos todavía.</p>
-  return (
-    <table style={{ borderCollapse: 'collapse', fontSize: 11 }}>
-      <thead>
-        <tr>
-          <th style={head}>#</th>
-          <th style={head}>Estado</th>
-          <th style={head}>Desde</th>
-          <th style={head}>Hasta</th>
-          <th style={head}>Duración</th>
-          <th style={head}>P&L inicio → último</th>
-          <th style={head}>Extremo</th>
-        </tr>
-      </thead>
-      <tbody>
-        {phases.map((ph) => (
-          <tr key={ph.seq} style={{ color: ph.state === 'green' ? '#34d399' : '#f87171' }}>
-            <td style={cell}>{ph.seq}</td>
-            <td style={cell}>{ph.state === 'green' ? '🟢 ganancia' : '🔴 holgura'}</td>
-            <td style={cell}>{stamp(ph.startedAt)}</td>
-            <td style={cell}>{ph.endedAt ? stamp(ph.endedAt) : 'en curso'}</td>
-            <td style={cell} title={ph.gapSec ? `Hubo ${dur(ph.gapSec)} sin lecturas` : undefined}>
-              {dur(ph.durationSec)}{ph.gapSec ? ' ⚠️' : ''}
-            </td>
-            <td style={cell}>{usd(ph.startPnl)} → {usd(ph.lastPnl)}</td>
-            <td style={cell}>{usd(ph.extremePnl)} · {stamp(ph.extremeAt)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
-function PhasesRow({ position, data, colSpan }: { position: ExecutionPosition; data: PhasesByModel | undefined; colSpan: number }) {
-  const late = position.trackingSince && new Date(position.trackingSince).getTime() - new Date(position.openedAt).getTime() > 120_000
-  return (
-    <tr>
-      <td style={{ ...cell, whiteSpace: 'normal', background: 'rgba(255,255,255,0.02)' }} colSpan={colSpan}>
-        <div style={{ color: '#9ca3af', marginBottom: 8 }}>
-          {position.trackingSince ? `Medida desde ${stamp(position.trackingSince)}` : 'Aún sin lecturas'}
-          {position.entrySpread !== null && ` · spread de entrada ${(position.entrySpread * pipFactor(position.symbol)).toFixed(1)} pips`}
-          {position.tracking?.live && ` · spread ahora ${(position.tracking.live.spread * pipFactor(position.symbol)).toFixed(1)} pips`}
-          {late && ' · ⚠️ empezó a medirse después de abrir: lo anterior no quedó registrado'}
-          {position.brokerGoneAt && ` · ⚠️ el broker ya no la tiene abierta desde ${stamp(position.brokerGoneAt)}`}
-          {position.closedAt && ` · cerrada ${stamp(position.closedAt)}`}
-        </div>
-        {!data && <p style={{ margin: '0 0 8px', color: '#6b7280' }}>Cargando fases…</p>}
-        <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          {MODELS.map((m) => (
-            <div key={m.id}>
-              <div style={{ color: '#d1d5db', fontWeight: 700, marginBottom: 4 }}>
-                {m.label} · <Blocks phases={data?.[m.id]} />
-              </div>
-              <PhaseTable phases={data?.[m.id] ?? []} />
-            </div>
-          ))}
-        </div>
-      </td>
-    </tr>
   )
 }
 
@@ -137,18 +62,17 @@ const closeReasons: Record<string, string> = {
   'ya-cerrada-en-broker': 'ya cerrada en el broker',
 }
 
-function ClosedModelCell({ summary, phases }: { summary: ModelSummary | undefined; phases: PhaseView[] | undefined }) {
+function ClosedModelCell({ summary }: { summary: ModelSummary | undefined }) {
   if (!summary || summary.phases === 0) return <td style={cell}>sin medir</td>
-  const last = phases?.[phases.length - 1]
   return (
     <td style={cell}>
-      <div><Blocks phases={phases} /> {!phases && `${summary.phases} bloques`}</div>
+      <div><Blocks summary={summary} /></div>
       <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 2 }}>
         rojo {dur(summary.redSec)} · verde {dur(summary.greenSec)}
         {summary.firstGreenAfterSec !== null ? ` · 1er verde a los ${dur(summary.firstGreenAfterSec)}` : ' · nunca verde'}
       </div>
-      {last && (
-        <div style={{ fontSize: 11, marginTop: 2, color: last.lastPnl > 0 ? '#34d399' : '#f87171' }}>último medido {usd(last.lastPnl)}</div>
+      {summary.lastPnl != null && (
+        <div style={{ fontSize: 11, marginTop: 2, color: summary.lastPnl > 0 ? '#34d399' : '#f87171' }}>último medido {usd(summary.lastPnl)}</div>
       )}
     </td>
   )
@@ -157,15 +81,9 @@ function ClosedModelCell({ summary, phases }: { summary: ModelSummary | undefine
 function ClosedSection({
   positions,
   error,
-  phases,
-  expanded,
-  toggle,
 }: {
   positions: ExecutionPosition[]
   error: string | null
-  phases: Record<number, PhasesByModel>
-  expanded: Set<number>
-  toggle: (id: number) => void
 }) {
   return (
     <div style={{ overflowX: 'auto', marginTop: 8 }}>
@@ -184,35 +102,26 @@ function ClosedSection({
             <th style={head}>Origen</th>
             <th style={head}>Capital.com</th>
             <th style={head}>1 pip</th>
-            <th style={head}></th>
           </tr>
         </thead>
         <tbody>
           {positions.length === 0 && (
-            <tr><td style={cell} colSpan={12}>Todavía no hay operaciones cerradas.</td></tr>
+            <tr><td style={cell} colSpan={11}>Todavía no hay operaciones cerradas.</td></tr>
           )}
           {positions.map((p) => (
-            <Fragment key={p.id}>
-              <tr>
-                <td style={cell}>{stamp(p.openedAt)}</td>
-                <td style={cell}>{p.closedAt ? stamp(p.closedAt) : '—'}</td>
-                <td style={cell}>{p.symbol}</td>
-                <td style={{ ...cell, color: p.direction === 'BUY' ? '#34d399' : '#f87171' }}>{p.direction}</td>
-                <td style={cell}>{p.size}</td>
-                <td style={cell}>{price(p.symbol, p.openPrice)}</td>
-                <td style={cell}>{price(p.symbol, p.closePrice)}</td>
-                <td style={cell}>{p.closeReason ? closeReasons[p.closeReason] ?? p.closeReason : '—'}</td>
-                <td style={cell}>{p.source === 'frontend' ? 'panel' : `${p.source === 'auto' ? 'auto · ' : ''}alerta${p.alertLogId ? ` #${p.alertLogId}` : ''}`}</td>
-                <ClosedModelCell summary={p.tracking?.models.capital} phases={phases[p.id]?.capital} />
-                <ClosedModelCell summary={p.tracking?.models.pip1} phases={phases[p.id]?.pip1} />
-                <td style={cell}>
-                  <button style={button('#374151')} onClick={() => toggle(p.id)}>
-                    fases {expanded.has(p.id) ? '▴' : '▾'}
-                  </button>
-                </td>
-              </tr>
-              {expanded.has(p.id) && <PhasesRow position={p} data={phases[p.id]} colSpan={12} />}
-            </Fragment>
+            <tr key={p.id}>
+              <td style={cell}>{stamp(p.openedAt)}</td>
+              <td style={cell}>{p.closedAt ? stamp(p.closedAt) : '—'}</td>
+              <td style={cell}>{p.symbol}</td>
+              <td style={{ ...cell, color: p.direction === 'BUY' ? '#34d399' : '#f87171' }}>{p.direction}</td>
+              <td style={cell}>{p.size}</td>
+              <td style={cell}>{price(p.symbol, p.openPrice)}</td>
+              <td style={cell}>{price(p.symbol, p.closePrice)}</td>
+              <td style={cell}>{p.closeReason ? closeReasons[p.closeReason] ?? p.closeReason : '—'}</td>
+              <td style={cell}>{p.source === 'frontend' ? 'panel' : `${p.source === 'auto' ? 'auto · ' : ''}alerta${p.alertLogId ? ` #${p.alertLogId}` : ''}`}</td>
+              <ClosedModelCell summary={p.tracking?.models.capital} />
+              <ClosedModelCell summary={p.tracking?.models.pip1} />
+            </tr>
           ))}
         </tbody>
       </table>
@@ -256,17 +165,8 @@ export function ExecutionPanel({ execution }: { execution: ReturnType<typeof use
   const [profit, setProfit] = useState('')
   const [brokerChoice, setBroker] = useState('')
   const [pending, setPending] = useState<OpenOrder | null>(null)
-  const [expanded, setExpanded] = useState<Set<number>>(new Set())
-  const toggle = (id: number) =>
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
   const [showClosed, setShowClosed] = useState(false)
   const closed = useClosedPositions()
-  const phases = usePhases([...positions.map((p) => p.id), ...(showClosed ? closed.positions.map((p) => p.id) : [])])
 
   const locked = new Set(positions.map((p) => p.symbol))
   const symbol = symbolChoice || config?.symbols.find((s) => !locked.has(s)) || config?.symbols[0] || ''
@@ -353,8 +253,7 @@ export function ExecutionPanel({ execution }: { execution: ReturnType<typeof use
               <tr><td style={cell} colSpan={12}>No hay operaciones abiertas.</td></tr>
             )}
             {positions.map((p) => (
-              <Fragment key={p.id}>
-              <tr>
+              <tr key={p.id}>
                 <td style={cell}>{new Date(p.openedAt).toLocaleString('es-CO', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
                 <td style={{ ...cell, color: '#fbbf24' }}>🔒 {p.symbol}</td>
                 <td style={{ ...cell, color: p.direction === 'BUY' ? '#34d399' : '#f87171' }}>{p.direction}</td>
@@ -366,19 +265,12 @@ export function ExecutionPanel({ execution }: { execution: ReturnType<typeof use
                   {p.brokerLabel}{p.note ? ' ⚠️' : ''}
                 </td>
                 <td style={cell}>{p.source === 'frontend' ? 'panel' : `${p.source === 'auto' ? 'auto · ' : ''}alerta${p.alertLogId ? ` #${p.alertLogId}` : ''}`}</td>
-                <PnlCell value={p.tracking?.live?.capital} summary={p.tracking?.models.capital} phases={phases[p.id]?.capital} />
-                <PnlCell value={p.tracking?.live?.pip1} summary={p.tracking?.models.pip1} phases={phases[p.id]?.pip1} />
+                <PnlCell value={p.tracking?.live?.capital} summary={p.tracking?.models.capital} />
+                <PnlCell value={p.tracking?.live?.pip1} summary={p.tracking?.models.pip1} />
                 <td style={cell}>
-                  <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center' }}>
-                    <button style={button('#374151')} onClick={() => toggle(p.id)}>
-                      fases {expanded.has(p.id) ? '▴' : '▾'}
-                    </button>
-                    <CloseToggle position={p} busy={busy} onClose={close} />
-                  </span>
+                  <CloseToggle position={p} busy={busy} onClose={close} />
                 </td>
               </tr>
-              {expanded.has(p.id) && <PhasesRow position={p} data={phases[p.id]} colSpan={12} />}
-              </Fragment>
             ))}
           </tbody>
         </table>
@@ -425,7 +317,7 @@ export function ExecutionPanel({ execution }: { execution: ReturnType<typeof use
         {showClosed ? 'Ocultar operaciones cerradas' : `Ver operaciones cerradas (${closed.positions.length})`}
       </button>
       {showClosed && (
-        <ClosedSection positions={closed.positions} error={closed.error} phases={phases} expanded={expanded} toggle={toggle} />
+        <ClosedSection positions={closed.positions} error={closed.error} />
       )}
     </div>
   )

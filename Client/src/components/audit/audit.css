@@ -1,0 +1,41 @@
+.audit-active > td {
+  background: rgba(225, 238, 98, .08);
+  box-shadow: inset 0 -2px #e1ee62;
+}
+.audit-column { width: 1%; padding: 2px 4px; text-align: center; }
+.audit-trigger {
+  position: relative; padding: 4px; border: 0; background: transparent;
+  border-radius: 4px; cursor: pointer; font-size: 15px;
+}
+.audit-trigger[data-status]::after {
+  content: ''; position: absolute; bottom: 1px; right: 1px;
+  width: 7px; height: 7px; border: 1px solid #111827; border-radius: 50%;
+}
+.audit-trigger[data-status="correcta"]::after { background: #34d399; }
+.audit-trigger[data-status="observacion"]::after { background: #fbbf24; }
+.audit-trigger[data-status="peligrosa"]::after { background: #fb7185; }
+.audit-editor {
+  color-scheme: dark; color: #e5e7eb; background: #11151e;
+  width: min(420px, calc(100vw - 24px)); box-sizing: border-box;
+  margin: auto 12px 12px auto; padding: 18px; max-height: 85dvh;
+  border: 1px solid #535744; border-radius: 12px; box-shadow: 0 12px 36px #0009;
+}
+.audit-editor::backdrop { background: rgba(0,0,0,.22); }
+.audit-editor h2 { margin: 0 0 12px; font-size: 17px; }
+.audit-editor fieldset, .audit-editor label, .audit-evidence { display: grid; gap: 6px; }
+.audit-editor fieldset { border: 0; padding: 0; margin: 0; gap: 12px; min-width: 0; }
+.audit-editor label { font-size: 13px; font-weight: 600; }
+.audit-editor textarea, .audit-editor select, .audit-editor button {
+  font: inherit; color: inherit; background: #202735; border: 1px solid #424a55;
+  border-radius: 6px; padding: 6px 9px;
+}
+.audit-editor textarea { resize: vertical; }
+.audit-editor button { cursor: pointer; font-size: 13px; }
+.audit-evidence { padding: 10px; border: 1px dashed #515b69; border-radius: 8px; }
+.audit-evidence img { width: 100%; max-height: 24vh; object-fit: contain; }
+.audit-editor footer, .audit-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.audit-editor footer { margin-top: 14px; }
+.audit-editor small { font-weight: normal; color: #adb4bf; }
+.audit-editor footer small { margin-right: auto; }
+.audit-editor .audit-save { background: #e1ee62; color: #14180a; font-weight: 700; }
+.audit-editor [role="alert"] { color: #fda4af; }

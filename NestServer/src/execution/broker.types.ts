@@ -52,6 +52,7 @@ export interface BrokerAdapter {
     dealId: string | null;
     dealReference: string | null;
   }): Promise<CloseResult>;
+  epicFor?(symbol: string): string;
   positions?(): Promise<BrokerPositionMark[]>;
   quotes?(symbols: string[]): Promise<Record<string, Quote>>;
   closedDeal?(dealId: string, since: Date): Promise<ClosedDeal | null>;

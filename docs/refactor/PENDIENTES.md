@@ -15,3 +15,11 @@
 | 2026-11-26 | "Tomadas" contra "dejadas" no es comparable: cuando cierra el broker, el contrato de la tomada se corta ahí; el de la dejada sigue hasta la EMA o los 175 min. |
 | 2026-11-26 | "Resultado real de las cerradas" usa el último valor observado cuando el broker no dio resultado (operación 22); la tabla de alertas la omite, por eso los totales no cuadran. |
 | 2026-11-26 | La tabla lee los últimos 200 intentos, incluidos los fallidos (van 133). Al pasar de 200 las operaciones más antiguas, entre ellas las manuales, dejan de salir. |
+
+## Respaldo (lo que no está en git)
+
+| Anotado | Qué falta |
+|---|---|
+| 2026-11-30 | Respaldo periódico de la base MySQL `trading_journal` (alertas, veredictos, operaciones, seguimiento) fuera del Mac mini. Falta decidir dónde y cada cuánto. |
+| 2026-11-30 | Copia de los secretos de `NestServer/.env` y `Client/.env` en un gestor de contraseñas. Las plantillas `.env.example` ya listan todas las variables. |
+| 2026-11-30 | Copia de `research-data/` (185 MB) y `trader/`. |

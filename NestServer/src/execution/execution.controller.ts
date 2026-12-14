@@ -66,7 +66,14 @@ export class ExecutionController {
     );
     const tracking = await this.tracker.tracking(rows);
     const now = new Date();
-    const all: (OperationRow & { session: Session })[] = [];
+    const all: (OperationRow & {
+      session: Session;
+      accountStatus: string;
+      trackingSince: Date | null;
+      brokerGoneAt: Date | null;
+      entrySpread: number | null;
+      currentSpread: number | null;
+    })[] = [];
     for (const r of rows) {
       const phases = await this.tracker.phases(r.id);
       all.push({
@@ -90,6 +97,11 @@ export class ExecutionController {
           tracking[r.id]?.live?.capital ?? null,
           now,
         ),
+        trackingSince: r.trackingSince,
+        entrySpread: r.entrySpread,
+        currentSpread: tracking[r.id]?.live?.spread ?? null,
+        brokerGoneAt: r.brokerGoneAt,
+        accountStatus: r.accountStatus,
         session: sessionOf(r.openedAt),
       });
     }
@@ -104,12 +116,14 @@ export class ExecutionController {
     const shown = isSession(session)
       ? bySymbol.filter((r) => r.session === session)
       : bySymbol;
+    const measured = bySymbol.filter(r => r.status !== 'pending' && r.accountStatus !== 'dev-exp');
     return {
       rows: shown,
-      summary: operationSummary(shown),
+      inventoryNotice: this.tracker.inventoryNotice,
+      summary: operationSummary(isSession(session) ? measured.filter(r => r.session === session) : measured),
       bySession: SESSIONS.map((s) => ({
         session: s,
-        summary: operationSummary(bySymbol.filter((r) => r.session === s)),
+        summary: operationSummary(measured.filter((r) => r.session === s)),
       })),
       symbols,
     };
@@ -172,7 +186,7 @@ export class ExecutionController {
         size: optionalNumber(body?.size),
         stopLevel: optionalNumber(body?.stopLevel),
         profitLevel: optionalNumber(body?.profitLevel),
-        source: 'frontend',
+        source: body?.experiment === true ? 'dev-exp' : 'frontend',
         alertLogId: optionalNumber(body?.alertLogId),
       });
     } catch (err) {

@@ -46,6 +46,8 @@ export class ExecutionTrackerService
 {
   readonly intervalMs: number;
   readonly accountCurrency: string;
+  inventoryNotice = '';
+  private lastInventoryAt = 0;
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private readonly missing = new Map<number, number>();
@@ -65,6 +67,7 @@ export class ExecutionTrackerService
   }
 
   onApplicationBootstrap() {
+    void this.tick();
     this.timer = setInterval(() => void this.tick(), this.intervalMs);
   }
 
@@ -91,6 +94,7 @@ export class ExecutionTrackerService
   private async run(now: Date) {
     const em = this.em.fork();
     const open = await em.find(ExecutionPosition, { status: 'open' });
+    open.push(...await em.find(ExecutionPosition, { status: 'pending' }));
     const openPhases = await em.find(ExecutionPnlPhase, { endedAt: null });
     const openIds = new Set(open.map((p) => p.id));
 
@@ -105,19 +109,40 @@ export class ExecutionTrackerService
     for (const row of open) {
       if (row.brokerGoneAt) continue;
       const adapter = this.execution.adapter(row.broker);
-      if (!adapter?.positions) continue;
+      if (!adapter?.positions || (row.live != null && adapter.live !== row.live)) continue;
       byBroker.set(row.broker, [...(byBroker.get(row.broker) ?? []), row]);
     }
 
+    const capital = this.execution.defaultBroker;
+    if (capital?.positions && !byBroker.has(capital.id) && now.getTime() - this.lastInventoryAt >= 15000)
+      byBroker.set(capital.id, []);
     for (const [brokerId, rows] of byBroker) {
       const adapter = this.execution.adapter(brokerId)!;
-      const marks = await adapter.positions!();
+      this.lastInventoryAt = now.getTime();
+      let marks: BrokerPositionMark[];
+      try {
+        marks = await adapter.positions!();
+      } catch (error) {
+        this.inventoryNotice = 'Inventario del bróker pendiente de verificar.';
+        throw error;
+      }
+      const unmatched = marks.filter(mark => !rows.some(row => this.findMark([mark], row)));
+      this.inventoryNotice = unmatched.length
+        ? 'Posiciones en el bróker sin vínculo en la tabla: ' + unmatched.map(p => p.brokerSymbol + ' ' + p.direction + ' #' + p.dealId).join(', ')
+        : '';
       for (const row of rows) {
         const mark = this.findMark(marks, row);
         if (!mark) {
+          if (row.status === 'pending') continue;
           await this.handleMissing(row, openPhases, now);
           continue;
         }
+        if (row.status === 'pending') {
+          row.status = 'open';
+          row.note = undefined;
+          row.openPrice = mark.level;
+        }
+        row.dealId ??= mark.dealId;
         this.missing.delete(row.id);
         await this.track(em, adapter, row, mark, openPhases, now);
       }
@@ -132,7 +157,9 @@ export class ExecutionTrackerService
         (m) =>
           !!row.dealReference &&
           !!m.dealReference &&
-          m.dealReference.slice(2) === row.dealReference.slice(2),
+          (m.dealReference === row.dealReference ||
+            (m.dealReference.startsWith('p_') && row.dealReference.startsWith('o_') &&
+             m.dealReference.length > 2 && m.dealReference.slice(2) === row.dealReference.slice(2))),
       ) ??
       null
     );
@@ -146,6 +173,10 @@ export class ExecutionTrackerService
     const count = (this.missing.get(row.id) ?? 0) + 1;
     this.missing.set(row.id, count);
     if (count < MISSING_TICKS_TO_GIVE_UP) return;
+    // El historial puede tardar en publicar el cierre. Espaciar nuevas consultas.
+    this.missing.set(row.id, -Math.ceil(60000 / this.intervalMs));
+    await this.execution.closeGoneFromBroker(row, now);
+    if (row.status !== 'closed') return;
     row.brokerGoneAt = now;
     for (const phase of openPhases)
       if (phase.positionId === row.id) phase.endedAt = phase.lastSeenAt;
@@ -153,7 +184,6 @@ export class ExecutionTrackerService
     console.log(
       `[Seguimiento] #${row.id} ${row.symbol} ya no está abierta en ${row.broker}; se deja de seguir.`,
     );
-    await this.execution.closeGoneFromBroker(row, now);
   }
 
   private async track(

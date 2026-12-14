@@ -90,7 +90,8 @@ export class CapitalAdapter implements BrokerAdapter {
     if (!dealReference)
       throw new BrokerError('Capital.com no devolvió dealReference');
 
-    const confirm = await this.waitConfirm(dealReference);
+    // Una respuesta perdida después del POST conserva la referencia para conciliación.
+    const confirm = await this.waitConfirm(dealReference).catch(() => null);
     if (!confirm) {
       return {
         brokerSymbol: epic,
@@ -102,7 +103,7 @@ export class CapitalAdapter implements BrokerAdapter {
     }
     if (confirm.dealStatus !== 'ACCEPTED') {
       throw new BrokerError(
-        `Capital.com rechazó la orden: ${confirm.reason ?? confirm.dealStatus}`,
+        `Capital.com rechazó la orden: ${confirm.reason ?? confirm.dealStatus}`, 400,
       );
     }
     return {
@@ -125,7 +126,7 @@ export class CapitalAdapter implements BrokerAdapter {
       if (confirm?.dealStatus === 'ACCEPTED')
         dealId = this.positionDealId(confirm);
     }
-    if (!dealId) return { level: null, alreadyClosed: true };
+    if (!dealId) throw new BrokerError('Identidad de la posición pendiente de confirmar');
 
     let res: any;
     try {
@@ -145,6 +146,8 @@ export class CapitalAdapter implements BrokerAdapter {
         `Capital.com rechazó el cierre: ${confirm.reason ?? 'sin motivo'}`,
       );
     }
+    if (confirm?.dealStatus !== 'ACCEPTED')
+      throw new BrokerError('Cierre pendiente de confirmación');
     return {
       level: confirm && typeof confirm.level === 'number' ? confirm.level : null,
       alreadyClosed: false,
@@ -153,13 +156,14 @@ export class CapitalAdapter implements BrokerAdapter {
 
   async positions(): Promise<BrokerPositionMark[]> {
     const res = await this.request('GET', '/api/v1/positions');
-    const list: any[] = Array.isArray(res?.positions) ? res.positions : [];
+    if (!Array.isArray(res?.positions)) throw new BrokerError('Inventario inválido');
+    const list: any[] = res.positions;
     const marks: BrokerPositionMark[] = [];
     for (const item of list) {
       const p = item?.position;
       const m = item?.market;
-      if (!p?.dealId || typeof m?.bid !== 'number' || typeof m?.offer !== 'number')
-        continue;
+      if (!p?.dealId || !m?.epic || typeof m?.bid !== 'number' || typeof m?.offer !== 'number')
+        throw new BrokerError('Inventario incompleto');
       marks.push({
         dealId: p.dealId,
         dealReference: p.dealReference ?? null,
@@ -176,9 +180,18 @@ export class CapitalAdapter implements BrokerAdapter {
   }
 
   async closedDeal(dealId: string, since: Date): Promise<ClosedDeal | null> {
-    const fmt = (d: Date) => d.toISOString().slice(0, 19);
-    const from = Math.max(since.getTime() - 60_000, this.now() - 23.5 * 3_600_000);
-    const range = `from=${fmt(new Date(from))}&to=${fmt(new Date(this.now() - 1000))}`;
+    const earliest = since.getTime() - 60_000;
+    for (let end = this.now() - 1000; end >= earliest;) {
+      const start = Math.max(earliest, end - 23.5 * 3_600_000);
+      const fmt = (ms: number) => new Date(ms).toISOString().slice(0, 19);
+      const deal = await this.closedDealInRange(dealId, `from=${fmt(start)}&to=${fmt(end)}`);
+      if (deal) return deal;
+      end = start - 1;
+    }
+    return null;
+  }
+
+  private async closedDealInRange(dealId: string, range: string): Promise<ClosedDeal | null> {
     const activity = await this.request('GET', `/api/v1/history/activity?${range}&detailed=true`);
     const close = (Array.isArray(activity?.activities) ? activity.activities : []).find(
       (a: any) =>
