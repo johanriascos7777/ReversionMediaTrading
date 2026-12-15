@@ -6,6 +6,7 @@ jest.mock('@mikro-orm/decorators/legacy', () => {
 });
 
 import { ExecutionTrackerService } from './execution-tracker.service';
+import { ExecutionController } from '../execution.controller';
 import { ExecutionPosition } from '../execution-position.entity';
 import { ExecutionPnlPhase } from './pnl-phase.entity';
 import { ExecutionPnlSample } from './pnl-sample.entity';
@@ -24,9 +25,13 @@ function memoryEm(positions: any[]) {
   const match = (row: any, where: any) =>
     typeof where === 'number'
       ? row.id === where
-      : Object.entries(where).every(([k, v]) =>
-          v === null ? row[k] === null || row[k] === undefined : row[k] === v,
-        );
+      : Object.entries(where).every(([k, v]) => {
+          if (v && typeof v === 'object' && '$in' in v && Array.isArray(v.$in))
+            return v.$in.includes(row[k]);
+          return v === null
+            ? row[k] === null || row[k] === undefined
+            : row[k] === v;
+        });
   const em: any = {
     fork: () => em,
     find: async (e: any, where: any) => table(e).filter((r) => match(r, where)),
@@ -106,6 +111,7 @@ function setup(
     ];
   };
   return {
+    em,
     row,
     execution,
     tracker,
@@ -119,6 +125,78 @@ function setup(
 describe('ExecutionTrackerService', () => {
   beforeEach(() => jest.spyOn(console, 'log').mockImplementation(() => {}));
   afterEach(() => jest.restoreAllMocks());
+
+  it('la tabla lee capital en un lote y conserva el desglose de todas las sesiones', async () => {
+    const { row, tracker, execution, em, mark } = setup({ source: 'auto' });
+    mark(1.12327, 1.12334, -0.2);
+    await tracker.tick(at(5));
+    mark(1.1229, 1.12297, 0.17);
+    await tracker.tick(at(8));
+    execution.list = async () => [
+      row,
+      { ...row, id: 4, openedAt: at(4 * 3600) },
+      { ...row, id: 5, source: 'frontend' },
+      { ...row, id: 6, symbol: 'GBP/JPY' },
+      { ...row, id: 7, status: 'failed' },
+    ];
+    const controller = new ExecutionController(execution, tracker);
+    const find = jest.spyOn(em, 'find');
+    const result = await controller.table('200', 'EUR/USD', 'asian', 'auto');
+
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(find).toHaveBeenCalledWith(
+      ExecutionPnlPhase,
+      { positionId: { $in: [3, 4] }, model: 'capital' },
+      { orderBy: { positionId: 'ASC', seq: 'ASC' } },
+    );
+    expect(result.symbols).toEqual(['EUR/USD', 'GBP/JPY']);
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({
+      id: 3,
+      slackBeforeGreenSec: 8,
+      greenPhases: 1,
+      resultUsd: 0.17,
+    });
+    expect(result.rows[0].currentSpread).toBeCloseTo(0.00007, 6);
+    expect(result.summary.operations).toBe(1);
+    expect(result.bySession.map((s) => s.summary.operations)).toEqual([
+      1, 1, 0,
+    ]);
+  });
+
+  it('agrupa ambos modelos por posición sin mezclar fases ni marcas en vivo', async () => {
+    const { tracker, em, phases, mark } = setup({});
+    mark(1.12327, 1.12334, -0.2);
+    await tracker.tick(at(5));
+    phases.push({ ...phases[0], positionId: 4, state: 'green' });
+    const find = jest.spyOn(em, 'find');
+    const summaries = await tracker.tracking([
+      { id: 4, trackingSince: at(0) },
+      { id: 3, trackingSince: at(0) },
+      { id: 5, trackingSince: null },
+    ]);
+
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(summaries[3].models.capital.greenPhases).toBe(0);
+    expect(summaries[3].models.pip1.phases).toBe(1);
+    expect(summaries[4].models.capital.greenPhases).toBe(1);
+    expect(summaries[4].models.pip1.phases).toBe(0);
+    expect(summaries[4].live).toBeNull();
+    expect(summaries[5].models.capital.phases).toBe(0);
+    expect(await tracker.phases(5)).toEqual({ capital: [], pip1: [] });
+  });
+
+  it('omite la consulta de fases cuando la selección está vacía', async () => {
+    const { tracker, execution, em, row } = setup({});
+    execution.list = async () => [row];
+    const find = jest.spyOn(em, 'find');
+    const controller = new ExecutionController(execution, tracker);
+    const result = await controller.table('200', 'GBP/JPY');
+    expect(result.rows).toEqual([]);
+    expect(result.symbols).toEqual(['EUR/USD']);
+    expect(await tracker.tracking([])).toEqual({});
+    expect(find).not.toHaveBeenCalled();
+  });
 
   it('registra fases rojo → verde en los dos modelos y guarda una muestra por minuto', async () => {
     const { row, tracker, phases, samples, mark } = setup({});

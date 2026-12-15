@@ -40,6 +40,11 @@ export type PositionTracking = {
   models: Record<PnlModel, ModelSummary>;
 };
 
+type TableTracking = {
+  live: LiveMark | null;
+  capital: PhaseView[];
+};
+
 @Injectable()
 export class ExecutionTrackerService
   implements OnApplicationBootstrap, OnModuleDestroy
@@ -303,19 +308,38 @@ export class ExecutionTrackerService
     this.live.delete(id);
   }
 
-  async phases(positionId: number) {
+  private async phasesByPosition(positionIds: number[], model?: PnlModel) {
+    const phases: Record<number, Record<PnlModel, PhaseView[]>> = {};
+    if (!positionIds.length) return phases;
+
+    for (const id of positionIds) phases[id] = { capital: [], pip1: [] };
     const em = this.em.fork();
     const rows = await em.find(
       ExecutionPnlPhase,
-      { positionId },
-      { orderBy: { seq: 'ASC' } },
+      { positionId: { $in: positionIds }, ...(model ? { model } : {}) },
+      { orderBy: { positionId: 'ASC', seq: 'ASC' } },
     );
     const now = new Date();
-    const out = {} as Record<PnlModel, PhaseView[]>;
-    for (const model of PNL_MODELS)
-      out[model] = rows
-        .filter((r) => r.model === model)
-        .map((r) => phaseView(r, now));
+    for (const row of rows) {
+      phases[row.positionId][row.model]?.push(phaseView(row, now));
+    }
+    return phases;
+  }
+
+  async phases(positionId: number) {
+    const phases = await this.phasesByPosition([positionId]);
+    return phases[positionId];
+  }
+
+  async tableTracking(positionIds: number[]) {
+    const phases = await this.phasesByPosition(positionIds, 'capital');
+    const out: Record<number, TableTracking> = {};
+    for (const id of positionIds) {
+      out[id] = {
+        capital: phases[id].capital,
+        live: this.live.get(id) ?? null,
+      };
+    }
     return out;
   }
 
@@ -323,11 +347,11 @@ export class ExecutionTrackerService
     positions: { id: number; trackingSince: Date | null }[],
   ): Promise<Record<number, PositionTracking>> {
     const out: Record<number, PositionTracking> = {};
+    const phases = await this.phasesByPosition(positions.map((p) => p.id));
     for (const p of positions) {
-      const phases = await this.phases(p.id);
       const models = {} as Record<PnlModel, ModelSummary>;
       for (const model of PNL_MODELS)
-        models[model] = summarize(phases[model], p.trackingSince);
+        models[model] = summarize(phases[p.id][model], p.trackingSince);
       out[p.id] = { live: this.live.get(p.id) ?? null, models };
     }
     return out;

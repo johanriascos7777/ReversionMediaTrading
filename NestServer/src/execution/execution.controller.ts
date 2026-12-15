@@ -64,7 +64,17 @@ export class ExecutionController {
     const rows = (await this.execution.list(undefined, n)).filter(
       (r) => r.status !== 'failed',
     );
-    const tracking = await this.tracker.tracking(rows);
+    const symbols = [...new Set(rows.map((r) => r.symbol))].sort();
+    // El desglose por sesión necesita todas las sesiones del símbolo y origen elegidos.
+    const selected = rows.filter((r) => {
+      if (symbol && r.symbol !== symbol) return false;
+      if (origin === 'manual') return r.source !== 'auto';
+      if (origin === 'auto') return r.source === 'auto';
+      return true;
+    });
+    const tracking = await this.tracker.tableTracking(
+      selected.map((r) => r.id),
+    );
     const now = new Date();
     const all: (OperationRow & {
       session: Session;
@@ -74,8 +84,8 @@ export class ExecutionController {
       entrySpread: number | null;
       currentSpread: number | null;
     })[] = [];
-    for (const r of rows) {
-      const phases = await this.tracker.phases(r.id);
+    for (const r of selected) {
+      const { capital, live } = tracking[r.id];
       all.push({
         ...operationRow(
           {
@@ -93,38 +103,35 @@ export class ExecutionController {
             closeSource: r.closeSource,
             closeReason: r.closeReason,
           },
-          phases.capital,
-          tracking[r.id]?.live?.capital ?? null,
+          capital,
+          live?.capital ?? null,
           now,
         ),
         trackingSince: r.trackingSince,
         entrySpread: r.entrySpread,
-        currentSpread: tracking[r.id]?.live?.spread ?? null,
+        currentSpread: live?.spread ?? null,
         brokerGoneAt: r.brokerGoneAt,
         accountStatus: r.accountStatus,
         session: sessionOf(r.openedAt),
       });
     }
-    const symbols = [...new Set(all.map((r) => r.symbol))].sort();
-    const out =
-      origin === 'manual'
-        ? all.filter((r) => r.source !== 'auto')
-        : origin === 'auto'
-          ? all.filter((r) => r.source === 'auto')
-          : all;
-    const bySymbol = symbol ? out.filter((r) => r.symbol === symbol) : out;
     const shown = isSession(session)
-      ? bySymbol.filter((r) => r.session === session)
-      : bySymbol;
-    const measured = bySymbol.filter(r => r.status !== 'pending' && r.accountStatus !== 'dev-exp');
+      ? all.filter((r) => r.session === session)
+      : all;
+    const measured = all.filter(
+      (r) => r.status !== 'pending' && r.accountStatus !== 'dev-exp',
+    );
+    const bySession = SESSIONS.map((s) => ({
+      session: s,
+      summary: operationSummary(measured.filter((r) => r.session === s)),
+    }));
     return {
       rows: shown,
       inventoryNotice: this.tracker.inventoryNotice,
-      summary: operationSummary(isSession(session) ? measured.filter(r => r.session === session) : measured),
-      bySession: SESSIONS.map((s) => ({
-        session: s,
-        summary: operationSummary(measured.filter((r) => r.session === s)),
-      })),
+      summary:
+        bySession.find((s) => s.session === session)?.summary ??
+        operationSummary(measured),
+      bySession,
       symbols,
     };
   }
