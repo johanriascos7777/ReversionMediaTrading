@@ -6,61 +6,48 @@ export const auditLabels = {
   peligrosa: 'Peligrosa',
 }
 export type AuditStatus = keyof typeof auditLabels
+export type Evidence = { id: string; note: string } | { file: File; note: string }
 export type Audit = {
   key: string
   status: AuditStatus
   observations: string
-  image: Blob | null
-  imageNote: string
+  revision: number
+  images: Evidence[]
 }
 
-async function openAudits() {
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(`operation-audits:${API_URL}`, 1)
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('audits', { keyPath: 'key' }).createIndex('status', 'status')
-    }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
+const base = API_URL + '/audits'
+const endpoint = (key: string) => base + '/' + encodeURIComponent(key)
+
+export function imageUrl(key: string, id: string, variant: 'thumb' | 'full') {
+  return endpoint(key) + '/images/' + encodeURIComponent(id) + '/' + variant
 }
 
-export async function getAudit(key: string): Promise<Audit | undefined> {
-  const db = await openAudits()
-  try {
-    return await new Promise<Audit | undefined>((resolve, reject) => {
-      const request = db.transaction('audits').objectStore('audits').get(key)
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-  } finally { db.close() }
+async function read<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, init)
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw new Error(response.status === 413 ? 'La imagen supera el límite de 10 MB.'
+      : response.status < 500 && typeof body?.message === 'string' ? body.message
+      : 'No se pudo acceder al archivo de auditorías. Revisa la conexión con el servidor local.')
+  }
+  return response.json()
 }
 
-export async function getAuditStatuses() {
-  const db = await openAudits()
-  try {
-    return await new Promise<Record<string, AuditStatus>>((resolve, reject) => {
-      const statuses: Record<string, AuditStatus> = {}
-      const request = db.transaction('audits').objectStore('audits').index('status').openKeyCursor()
-      request.onerror = () => reject(request.error)
-      request.onsuccess = () => {
-        const cursor = request.result
-        if (!cursor) return resolve(statuses)
-        statuses[String(cursor.primaryKey)] = cursor.key as AuditStatus
-        cursor.continue()
-      }
-    })
-  } finally { db.close() }
+export async function getAudit(key: string, signal?: AbortSignal) {
+  return (await read<{ audit: Audit | null }>(endpoint(key), { signal })).audit
+}
+
+export function getAuditStatuses(signal?: AbortSignal) {
+  return read<Record<string, AuditStatus>>(base, { signal })
 }
 
 export async function saveAudit(audit: Audit) {
-  const db = await openAudits()
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction('audits', 'readwrite')
-      transaction.oncomplete = () => resolve()
-      transaction.onabort = () => reject(transaction.error)
-      transaction.objectStore('audits').put(audit)
-    })
-  } finally { db.close() }
+  const body = new FormData()
+  const images = audit.images.map(image => 'id' in image
+    ? { id: image.id, note: image.note } : { note: image.note })
+  body.append('audit', JSON.stringify({ ...audit, images }))
+  for (const image of audit.images) {
+    if ('file' in image) body.append('images', image.file)
+  }
+  await read(endpoint(audit.key), { method: 'PUT', body })
 }

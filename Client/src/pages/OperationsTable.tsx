@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { Link } from 'react-router-dom'
 import { OperationPhases, type PhasePosition } from '@/components/audit/OperationPhases'
 import { AuditEditor } from '@/components/audit/AuditEditor'
 import { auditLabels, getAuditStatuses } from '@/components/audit/storage'
@@ -166,9 +167,20 @@ const th: React.CSSProperties = { padding: '8px 10px', textAlign: 'left', fontSi
 const select: React.CSSProperties = { background: '#111827', color: '#e5e7eb', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, padding: '4px 8px', fontSize: 13 }
 const td: React.CSSProperties = { padding: '8px 10px', fontSize: 13, borderBottom: '1px solid rgba(255,255,255,0.05)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
 
-export function OperationsTable() {
+export function OperationsTable({ embedded = false }: { embedded?: boolean }) {
   const [rows, setRows] = useState<OperationRow[]>([])
-  const requestNumber = useRef(0)
+  const panel = useRef<HTMLDivElement>(null)
+  const [nearby, setNearby] = useState(() => !embedded || typeof IntersectionObserver === 'undefined')
+
+  useEffect(() => {
+    if (!embedded || !panel.current || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setNearby(entry.isIntersecting), {
+      rootMargin: '300px 0px',
+    })
+    observer.observe(panel.current)
+    return () => observer.disconnect()
+  }, [embedded])
+
   const [inventoryNotice, setInventoryNotice] = useState('')
   const [summary, setSummary] = useState<Summary | null>(null)
   const [decisions, setDecisions] = useState<DecisionRow[]>([])
@@ -186,13 +198,26 @@ export function OperationsTable() {
   const [auditStatuses, setAuditStatuses] = useState<Record<string, AuditStatus>>({})
   const [auditReadError, setAuditReadError] = useState(false)
 
+  const statusRequest = useRef<AbortController | null>(null)
   useEffect(() => {
-    let active = true
-    getAuditStatuses().then(statuses => {
-      if (active) setAuditStatuses(current => ({ ...statuses, ...current }))
-    }).catch(() => { if (active) setAuditReadError(true) })
-    return () => { active = false }
-  }, [])
+    if (!nearby) return
+    function refresh() {
+      statusRequest.current?.abort()
+      const request = new AbortController()
+      statusRequest.current = request
+      getAuditStatuses(request.signal).then(statuses => {
+        if (request.signal.aborted) return
+        setAuditStatuses(statuses)
+        setAuditReadError(false)
+      }).catch(() => { if (!request.signal.aborted) setAuditReadError(true) })
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      statusRequest.current?.abort()
+      window.removeEventListener('focus', refresh)
+    }
+  }, [nearby])
 
   function auditCell(row: string, key: string, title: string) {
     const status = auditStatuses[key]
@@ -206,20 +231,19 @@ export function OperationsTable() {
 
   const symbols = useMemo(() => Array.from(new Set(allSymbols)).sort(), [allSymbols])
 
-  const load = useCallback(async () => {
-    const request = ++requestNumber.current
+  const load = useCallback(async (signal: AbortSignal) => {
     try {
       const params = new URLSearchParams()
       if (symbol) params.set('symbol', symbol)
       if (session) params.set('session', session)
       if (origin) params.set('origin', origin)
-      const res = await fetch(`${API_URL}/execution/table?${params}`)
+      const res = await fetch(`${API_URL}/execution/table?${params}`, { signal })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const body = await res.json()
-      const dres = await fetch(`${API_URL}/execution/decisions?${params}`)
+      const dres = await fetch(`${API_URL}/execution/decisions?${params}`, { signal })
       if (!dres.ok) throw new Error(`HTTP ${dres.status}`)
       const dbody = await dres.json()
-      if (request !== requestNumber.current) return
+      if (signal.aborted) return
       setInventoryNotice(body.inventoryNotice ?? '')
       setRows(body.rows)
       setSummary(body.summary)
@@ -229,20 +253,38 @@ export function OperationsTable() {
       setAllSymbols([...(body.symbols ?? []), ...(dbody.symbols ?? [])])
       setError(null)
     } catch (err) {
-      if (request !== requestNumber.current) return
+      if (signal.aborted) return
       setError(err instanceof Error ? err.message : String(err))
     }
   }, [symbol, session, origin])
 
   useEffect(() => {
-    load()
-    const t = setInterval(load, 15000)
-    return () => { clearInterval(t); requestNumber.current++ }
-  }, [load])
+    if (!nearby) return
+    let request: AbortController | null = null
+    function refresh() {
+      if (document.hidden || request) return
+      request = new AbortController()
+      void load(request.signal).finally(() => { request = null })
+    }
+    refresh()
+    const timer = window.setInterval(refresh, 15000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      request?.abort()
+    }
+  }, [load, nearby])
 
   return (
-    <div style={{ padding: 24, color: '#e5e7eb', minHeight: '100vh', background: '#05050a' }}>
-      <h1 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 4px' }}>Operaciones</h1>
+    <div ref={panel} className={embedded ? 'operations-embedded' : undefined}
+      style={embedded ? undefined : { padding: 24, color: '#e5e7eb', minHeight: '100vh', background: '#05050a' }}>
+      {embedded ? (
+        <header className="operations-embedded-heading">
+          <h2>Operaciones y auditorías</h2>
+          <Link to="/tabla">Abrir tabla completa <span aria-hidden="true">↗</span></Link>
+        </header>
+      ) : <h1 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 4px' }}>Operaciones</h1>}
       <p style={{ fontSize: 12, color: MUTED, margin: '0 0 16px' }}>
         USD de Capital.com. Holgura = tiempo en rojo desde la apertura hasta el primer verde. Se actualiza cada 15 s.
       </p>
@@ -338,12 +380,12 @@ export function OperationsTable() {
           </table>
         </div>
       )}
-      {auditReadError && <p role="alert">No se pudieron leer los estados de auditoría guardados en este navegador.</p>}
+      {auditReadError && <p role="alert">No se pudieron cargar los estados de auditoría del servidor local.</p>}
       {inventoryNotice && <p role="status">{inventoryNotice}</p>}
       {error && <p style={{ color: RED, fontSize: 13 }}>No se pudo cargar: {error}</p>}
 
 
-      <div style={{ overflowX: 'auto' }}>
+      <div className={embedded ? 'operations-scroll' : undefined} style={{ overflowX: 'auto' }}>
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead>
             <tr>
@@ -431,7 +473,7 @@ export function OperationsTable() {
           })}
         </div>
       )}
-      <div style={{ overflowX: 'auto' }}>
+      <div className={embedded ? 'operations-scroll' : undefined} style={{ overflowX: 'auto' }}>
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead>
             <tr>
@@ -475,6 +517,7 @@ export function OperationsTable() {
       {phasePosition && <OperationPhases key={phasePosition.id} position={phasePosition} onClose={() => setPhaseId(null)} />}
       {activeAudit && <AuditEditor key={activeAudit.key} auditKey={activeAudit.key} title={activeAudit.title}
         onClose={() => setActiveAudit(null)} onSaved={status => {
+          statusRequest.current?.abort()
           setAuditStatuses(current => ({ ...current, [activeAudit.key]: status }))
           setActiveAudit(null)
         }} />}

@@ -7,6 +7,7 @@ import { ScreenshotsModule } from './screenshots/screenshots.module';
 import { HistoricalModule } from './historical/historical.module';
 import { ConsolidationModule } from './consolidation/consolidation.module';
 import { AlertsModule } from './alerts/alerts.module';
+import { AuditsModule } from './audits/audits.module';
 import config from './mikro-orm.config';
 
 @Module({
@@ -19,6 +20,7 @@ import config from './mikro-orm.config';
     HistoricalModule,
     ConsolidationModule,
     AlertsModule,
+    AuditsModule,
   ],
 })
 export class AppModule {}
