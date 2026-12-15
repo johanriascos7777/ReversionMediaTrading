@@ -1,0 +1,3 @@
+interface:
+  display_name: "RMT · Forense de señales"
+  short_description: "Reconstruye el giro y la holgura por episodio"

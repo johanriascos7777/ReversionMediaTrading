@@ -1,0 +1,3 @@
+interface:
+  display_name: "RMT · Auditoría de datos"
+  short_description: "Revisa cobertura, relojes y cohortes de Cascada"

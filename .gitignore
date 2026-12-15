@@ -33,3 +33,14 @@ NestServer/execution_settings.json
 
 # Ignorar la caché temporal de MikroORM
 NestServer/temp/
+
+# Laboratorio de Cascada. Archivos privados y salidas de uso local.
+/investigacion/datos-privados/
+/investigacion/informes/
+/investigacion/**/__pycache__/
+/investigacion/**/*.py[cod]
+/investigacion/.venv/
+
+# Rutas históricas de los análisis anteriores a la reorganización.
+/research-data/
+/output/pdf/

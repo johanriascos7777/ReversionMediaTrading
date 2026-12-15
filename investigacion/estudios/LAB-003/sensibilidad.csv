@@ -1,0 +1,13 @@
+muestra,coste,n,Oportuna,Baja calidad,Prematura,Indeterminada,Tardía
+filas,clase,255,123,57,53,15,7
+filas,clase_c0,255,161,33,40,15,6
+filas,clase_c2,255,65,90,75,15,10
+filas,clase_mediana,255,101,77,52,15,10
+unicos,clase,254,122,57,53,15,7
+unicos,clase_c0,254,160,33,40,15,6
+unicos,clase_c2,254,65,90,74,15,10
+unicos,clase_mediana,254,100,77,52,15,10
+ancla_02,clase,233,114,53,47,12,7
+ancla_02,clase_c0,233,146,32,37,12,6
+ancla_02,clase_c2,233,64,84,64,12,9
+ancla_02,clase_mediana,233,89,74,48,12,10

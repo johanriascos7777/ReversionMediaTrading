@@ -1,0 +1,5 @@
+muestra,condicion,n,base,acepta,misma_referencia,base_sel,alt,fuera,perdidas,nuevas,delta,dias,li,ls
+todos,ema,239,116,202,161,108,97,8,11,0,-0.07949791,17,-0.1060622,-0.05050505
+dic_sin_ejemplos,ema,28,13,24,19,12,11,1,1,0,-0.07142857,5,-0.2380952,0
+todos,zona,239,116,115,94,53,49,63,4,0,-0.2803347,17,-0.3375817,-0.2239921
+dic_sin_ejemplos,zona,28,13,17,12,8,8,5,0,0,-0.1785714,5,-0.2647059,-0.05882353

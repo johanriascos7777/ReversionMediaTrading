@@ -1,0 +1,3 @@
+interface:
+  display_name: "RMT · Validación estadística"
+  short_description: "Contrasta evidencias y busca sesgos en Cascada"

@@ -2,6 +2,9 @@
 
 > Este archivo da contexto persistente a cualquier agente de IA que trabaje en este repo (Antigravity, Cursor, Claude Code...). Se carga siempre, así que se mantiene conciso. Para detalle profundo de un subsistema, ver los Skills en `.agents/skills/`.
 
+## Investigación cuantitativa
+Para investigar la calidad o el momento de las alertas, retoma [el registro del laboratorio](investigacion/memoria/INDEX.md). Allí están las cinco Skills locales `rmt-*`, los estudios previos, descartes y preguntas abiertas. [LAB-001](investigacion/estudios/LAB-001/RESULTADO.md) documenta Cascada v3 y qué partes del mapa histórico de motores y rutas de este archivo ya cambiaron. Verifica el código actual y conserva la separación entre investigación y producción.
+
 ## Qué es este proyecto
 Misión y visión del trader: ver la sección "Misión y visión" al inicio de `README.md`. En demo las operaciones se dejan correr a propósito para medir holgura y tiempo en verde; no sugerir cerrarlas. Por eso el neto en USD de demo NO mide la alerta: se mide con cuántas llegaron a verde, el mejor momento, la holgura antes del verde y cuántas nunca llegaron a verde. En cuenta real sí cuenta el neto.
 
