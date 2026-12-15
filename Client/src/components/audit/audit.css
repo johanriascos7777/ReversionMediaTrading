@@ -47,17 +47,3 @@
 .audit-capture img { display: block; border-radius: 5px; }
 .audit-evidence input { min-width: 0; max-width: 100%; }
 .audit-editor button:disabled { opacity: .6; cursor: default; }
-.operations-embedded {
-  scroll-margin-top: 60px; margin-block: 12px 24px; padding: clamp(12px, 2vw, 24px);
-  background: rgba(17, 24, 39, .55); color: #e5e7eb;
-  border-radius: 14px; border: 1px solid rgba(255,255,255,.09);
-}
-.operations-embedded-heading {
-  display: flex; justify-content: space-between; align-items: center;
-  gap: 10px; flex-wrap: wrap; margin-bottom: 6px;
-}
-.operations-embedded-heading h2 { font-size: 20px; margin: 0; }
-.operations-embedded-heading a { color: #93c5fd; font-size: 13px; text-decoration: none; }
-.operations-embedded-heading a:hover { text-decoration: underline; }
-.operations-scroll { max-height: min(55vh, 490px); scrollbar-color: #455169 transparent; }
-.operations-scroll thead { position: sticky; inset-block-start: 0; background: #141b29; z-index: 1; }

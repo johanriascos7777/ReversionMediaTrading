@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { Link } from 'react-router-dom'
 import { OperationPhases, type PhasePosition } from '@/components/audit/OperationPhases'
 import { AuditEditor } from '@/components/audit/AuditEditor'
 import { auditLabels, getAuditStatuses } from '@/components/audit/storage'
@@ -167,20 +166,8 @@ const th: React.CSSProperties = { padding: '8px 10px', textAlign: 'left', fontSi
 const select: React.CSSProperties = { background: '#111827', color: '#e5e7eb', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, padding: '4px 8px', fontSize: 13 }
 const td: React.CSSProperties = { padding: '8px 10px', fontSize: 13, borderBottom: '1px solid rgba(255,255,255,0.05)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
 
-export function OperationsTable({ embedded = false }: { embedded?: boolean }) {
+export function OperationsTable() {
   const [rows, setRows] = useState<OperationRow[]>([])
-  const panel = useRef<HTMLDivElement>(null)
-  const [nearby, setNearby] = useState(() => !embedded || typeof IntersectionObserver === 'undefined')
-
-  useEffect(() => {
-    if (!embedded || !panel.current || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(([entry]) => setNearby(entry.isIntersecting), {
-      rootMargin: '300px 0px',
-    })
-    observer.observe(panel.current)
-    return () => observer.disconnect()
-  }, [embedded])
-
   const [inventoryNotice, setInventoryNotice] = useState('')
   const [summary, setSummary] = useState<Summary | null>(null)
   const [decisions, setDecisions] = useState<DecisionRow[]>([])
@@ -200,7 +187,6 @@ export function OperationsTable({ embedded = false }: { embedded?: boolean }) {
 
   const statusRequest = useRef<AbortController | null>(null)
   useEffect(() => {
-    if (!nearby) return
     function refresh() {
       statusRequest.current?.abort()
       const request = new AbortController()
@@ -217,7 +203,7 @@ export function OperationsTable({ embedded = false }: { embedded?: boolean }) {
       statusRequest.current?.abort()
       window.removeEventListener('focus', refresh)
     }
-  }, [nearby])
+  }, [])
 
   function auditCell(row: string, key: string, title: string) {
     const status = auditStatuses[key]
@@ -259,7 +245,6 @@ export function OperationsTable({ embedded = false }: { embedded?: boolean }) {
   }, [symbol, session, origin])
 
   useEffect(() => {
-    if (!nearby) return
     let request: AbortController | null = null
     function refresh() {
       if (document.hidden || request) return
@@ -274,17 +259,11 @@ export function OperationsTable({ embedded = false }: { embedded?: boolean }) {
       document.removeEventListener('visibilitychange', refresh)
       request?.abort()
     }
-  }, [load, nearby])
+  }, [load])
 
   return (
-    <div ref={panel} className={embedded ? 'operations-embedded' : undefined}
-      style={embedded ? undefined : { padding: 24, color: '#e5e7eb', minHeight: '100vh', background: '#05050a' }}>
-      {embedded ? (
-        <header className="operations-embedded-heading">
-          <h2>Operaciones y auditorías</h2>
-          <Link to="/tabla">Abrir tabla completa <span aria-hidden="true">↗</span></Link>
-        </header>
-      ) : <h1 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 4px' }}>Operaciones</h1>}
+    <div style={{ padding: 24, color: '#e5e7eb', minHeight: '100vh', background: '#05050a' }}>
+      <h1 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 4px' }}>Operaciones</h1>
       <p style={{ fontSize: 12, color: MUTED, margin: '0 0 16px' }}>
         USD de Capital.com. Holgura = tiempo en rojo desde la apertura hasta el primer verde. Se actualiza cada 15 s.
       </p>
@@ -385,7 +364,7 @@ export function OperationsTable({ embedded = false }: { embedded?: boolean }) {
       {error && <p style={{ color: RED, fontSize: 13 }}>No se pudo cargar: {error}</p>}
 
 
-      <div className={embedded ? 'operations-scroll' : undefined} style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto' }}>
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead>
             <tr>
@@ -473,7 +452,7 @@ export function OperationsTable({ embedded = false }: { embedded?: boolean }) {
           })}
         </div>
       )}
-      <div className={embedded ? 'operations-scroll' : undefined} style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto' }}>
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead>
             <tr>

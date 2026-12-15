@@ -1,6 +1,6 @@
 # Auditorías de operaciones
 
-El inicio y `/tabla` comparten el editor. En el inicio, la consulta de la tabla se activa al acercarse a la sección. La columna de auditoría solo consulta los estados. Al abrir una ficha se cargan las miniaturas y al pulsar una captura se abre la imagen completa.
+En el menú, abre **Operaciones** (`/tabla`) para consultar el historial y editar las auditorías. El inicio (`/`) conserva el panel de señales y no carga la tabla. La columna de auditoría solo consulta los estados. Al abrir una ficha se cargan las miniaturas y al pulsar una captura se abre la imagen completa.
 
 ## Datos y respaldo
 
