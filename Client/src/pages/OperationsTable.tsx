@@ -4,10 +4,11 @@ import { OperationPhases, type PhasePosition } from '@/components/audit/Operatio
 import { AuditEditor } from '@/components/audit/AuditEditor'
 import { auditLabels, getAuditStatuses } from '@/components/audit/storage'
 import type { AuditStatus } from '@/components/audit/storage'
+import { API_URL } from '@/config/env'
 
 type Session = 'asian' | 'european' | 'american'
 type Origin = 'manual' | 'auto'
-import { API_URL } from '@/config/env'
+type AuditFilter = AuditStatus | 'sin_auditar' | ''
 
 type OperationRow = PhasePosition & {
   size: number
@@ -136,6 +137,7 @@ const SESSION_HOURS: Record<Session, string> = {
 }
 
 const pct = (a: number, b: number) => (b === 0 ? '—' : `${Math.round((a / b) * 100)} %`)
+const count = (n: number, singular: string, plural = singular + 's') => `${n} ${n === 1 ? singular : plural}`
 
 const SOURCE_LABEL: Record<string, string> = {
   auto: 'Automática',
@@ -178,6 +180,8 @@ export function OperationsTable() {
   const [symbol, setSymbol] = useState<string>('')
   const [session, setSession] = useState<Session | ''>('')
   const [origin, setOrigin] = useState<Origin | ''>('')
+  const [auditFilter, setAuditFilter] = useState<AuditFilter>('')
+  const [loadedQuery, setLoadedQuery] = useState<string>()
 
   const [phaseId, setPhaseId] = useState<number | null>(null)
   const phasePosition = rows.find(row => row.id === phaseId)
@@ -217,16 +221,19 @@ export function OperationsTable() {
 
   const symbols = useMemo(() => Array.from(new Set(allSymbols)).sort(), [allSymbols])
 
+  const params = new URLSearchParams()
+  if (symbol) params.set('symbol', symbol)
+  if (session) params.set('session', session)
+  if (origin) params.set('origin', origin)
+  if (auditFilter) params.set('auditStatus', auditFilter)
+  const query = params.toString()
+
   const load = useCallback(async (signal: AbortSignal) => {
     try {
-      const params = new URLSearchParams()
-      if (symbol) params.set('symbol', symbol)
-      if (session) params.set('session', session)
-      if (origin) params.set('origin', origin)
-      const res = await fetch(`${API_URL}/execution/table?${params}`, { signal })
+      const res = await fetch(`${API_URL}/execution/table?${query}`, { signal })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const body = await res.json()
-      const dres = await fetch(`${API_URL}/execution/decisions?${params}`, { signal })
+      const dres = await fetch(`${API_URL}/execution/decisions?${query}`, { signal })
       if (!dres.ok) throw new Error(`HTTP ${dres.status}`)
       const dbody = await dres.json()
       if (signal.aborted) return
@@ -237,13 +244,16 @@ export function OperationsTable() {
       setDecisions(dbody.rows)
       setGroups(dbody.groups)
       setAllSymbols([...(body.symbols ?? []), ...(dbody.symbols ?? [])])
+      setLoadedQuery(query)
       setError(null)
     } catch (err) {
       if (signal.aborted) return
       setError(err instanceof Error ? err.message : String(err))
     }
-  }, [symbol, session, origin])
+  }, [query])
 
+  // Al guardar o volver a la pestaña, una ficha puede entrar o salir del filtro.
+  const filteredStatuses = auditFilter ? auditStatuses : null
   useEffect(() => {
     let request: AbortController | null = null
     function refresh() {
@@ -259,7 +269,7 @@ export function OperationsTable() {
       document.removeEventListener('visibilitychange', refresh)
       request?.abort()
     }
-  }, [load])
+  }, [load, filteredStatuses])
 
   return (
     <div style={{ padding: 24, color: '#e5e7eb', minHeight: '100vh', background: '#05050a' }}>
@@ -291,13 +301,27 @@ export function OperationsTable() {
             <option value="auto">Automática</option>
           </select>
         </label>
-        {(symbol || session || origin) && <span style={{ color: MUTED }}>{rows.length} operaciones{origin === 'manual' ? '' : ` · ${decisions.length} alertas`} · el resumen de abajo es solo de este filtro</span>}
+        <label style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          Estado de auditoría:
+          <select value={auditFilter} onChange={e => setAuditFilter(e.target.value as AuditFilter)} style={select}>
+            <option value="">Todos</option>
+            {Object.entries(auditLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            <option value="sin_auditar">Sin auditar</option>
+          </select>
+        </label>
+        {query && loadedQuery === query && <span role="status" style={{ color: MUTED }}>
+          {count(rows.length, 'operación', 'operaciones')}{origin !== 'manual' && ` · ${count(decisions.length, 'alerta')}`} · Resumen filtrado
+        </span>}
       </div>
 
+      {auditReadError && <p role="alert">No se pudieron cargar los estados de auditoría del servidor local.</p>}
+      {error && <p role="alert" style={{ color: RED, fontSize: 13 }}>No se pudo cargar: {error}</p>}
+      {loadedQuery !== query && !error && <p role="status">Cargando operaciones…</p>}
+      {loadedQuery === query && (<>
       {summary && (
         <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 13, marginBottom: 16 }}>
-          <span>{summary.operations} operaciones · {summary.closed} cerradas</span>
-          <span style={{ color: GREEN }}>{summary.everGreen} llegaron a verde</span>
+          <span>{count(summary.operations, 'operación', 'operaciones')} · {count(summary.closed, 'cerrada')}</span>
+          <span style={{ color: GREEN }}>{count(summary.everGreen, 'llegó', 'llegaron')} a verde</span>
           <span style={{ color: RED }}>{summary.neverGreen} nunca</span>
           <span>Cerradas: <b style={{ color: color(summary.closedUsd) }}>{usd(summary.closedUsd)}</b></span>
           <span>Abiertas: <b style={{ color: color(summary.openUsd) }}>{usd(summary.openUsd)}</b></span>
@@ -307,8 +331,8 @@ export function OperationsTable() {
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
           <div style={box}>
             <div style={{ color: MUTED, fontSize: 11 }}>RESULTADO REAL DE LAS CERRADAS</div>
-            <div><b style={{ color: GREEN }}>{summary.wins} ganadas {usd(summary.winsUsd)}</b> · media {usd(summary.avgWinUsd)}</div>
-            <div><b style={{ color: RED }}>{summary.losses} perdidas {usd(summary.lossesUsd)}</b> · media {usd(summary.avgLossUsd)}</div>
+            <div><b style={{ color: GREEN }}>{count(summary.wins, 'ganada')} {usd(summary.winsUsd)}</b> · media {usd(summary.avgWinUsd)}</div>
+            <div><b style={{ color: RED }}>{count(summary.losses, 'perdida')} {usd(summary.lossesUsd)}</b> · media {usd(summary.avgLossUsd)}</div>
           </div>
           <div style={box}>
             <div style={{ color: MUTED, fontSize: 11 }}>CÓMO CERRARON</div>
@@ -359,10 +383,7 @@ export function OperationsTable() {
           </table>
         </div>
       )}
-      {auditReadError && <p role="alert">No se pudieron cargar los estados de auditoría del servidor local.</p>}
       {inventoryNotice && <p role="status">{inventoryNotice}</p>}
-      {error && <p style={{ color: RED, fontSize: 13 }}>No se pudo cargar: {error}</p>}
-
 
       <div style={{ overflowX: 'auto' }}>
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
@@ -443,7 +464,7 @@ export function OperationsTable() {
             return (
               <div key={d} style={box}>
                 <div style={{ color: MUTED, fontSize: 11 }}>{DECISION_LABEL[d].toUpperCase()}</div>
-                <div><b>{g.alerts}</b> alertas · {g.finished} terminadas</div>
+                <div><b>{count(g.alerts, 'alerta')}</b> · {count(g.finished, 'terminada')}</div>
                 <div>Llegaron al objetivo: {g.reachedTarget} ({pct(g.reachedTarget, g.withUsd)})</div>
                 <div>Contrato: <b style={{ color: color(g.contractUsd) }}>{usd(g.contractUsd)}</b> ({g.withUsd} con resultado)</div>
                 {g.realUsd !== null && <div>Real: <b style={{ color: color(g.realUsd) }}>{usd(g.realUsd)}</b></div>}
@@ -492,6 +513,7 @@ export function OperationsTable() {
           </tbody>
         </table>
       </div>
+      </>)}
       </>)}
       {phasePosition && <OperationPhases key={phasePosition.id} position={phasePosition} onClose={() => setPhaseId(null)} />}
       {activeAudit && <AuditEditor key={activeAudit.key} auditKey={activeAudit.key} title={activeAudit.title}

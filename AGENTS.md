@@ -5,6 +5,10 @@
 ## Investigación cuantitativa
 Para investigar la calidad o el momento de las alertas, retoma [el registro del laboratorio](investigacion/memoria/INDEX.md). Allí están las cinco Skills locales `rmt-*`, los estudios previos, descartes y preguntas abiertas. [LAB-001](investigacion/estudios/LAB-001/RESULTADO.md) documenta Cascada v3 y qué partes del mapa histórico de motores y rutas de este archivo ya cambiaron. Verifica el código actual y conserva la separación entre investigación y producción.
 
+Para auditar una operación de `/tabla`, consulta [su ficha local](docs/AUDITORIAS.md) desde `NestServer/` con `npm run --silent audit:read -- 307` (sustituye 307 por el ID solicitado). Abre las imágenes de `audit.images` usando las rutas `thumb` y `full`. Cada captura tiene su propia nota y temporalidad.
+
+Cuando el trader pida auditar la ficha y contestar sus dudas, guarda la respuesta con [`audit:reply`](docs/AUDITORIAS.md#respuesta-de-chatgpt). Ve directo al grano con una idea breve por punto, sin preámbulo. Responde primero y añade consejos, recomendaciones o propuestas solo si aportan algo concreto. Distingue lo confirmado de las hipótesis.
+
 ## Qué es este proyecto
 Misión y visión del trader: ver la sección "Misión y visión" al inicio de `README.md`. En demo las operaciones se dejan correr a propósito para medir holgura y tiempo en verde; no sugerir cerrarlas. Por eso el neto en USD de demo NO mide la alerta: se mide con cuántas llegaron a verde, el mejor momento, la holgura antes del verde y cuántas nunca llegaron a verde. En cuenta real sí cuenta el neto.
 

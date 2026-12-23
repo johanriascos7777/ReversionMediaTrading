@@ -6,7 +6,7 @@
 
 Para retomar una investigación, lee la [misión](../../README.md#-misión-y-visión), busca el antecedente aquí y abre la última ficha relacionada. Verifica el commit y el corte antes de reutilizar cifras. En demo importan el primer verde, la holgura previa, la duración, el mejor momento y los casos sin verde observado. En real también cuenta el neto.
 
-## Estado al 14 de diciembre de 2026
+## Estado al 22 de diciembre de 2026 UTC
 
 | ID | Pregunta y evidencia | Dictamen y siguiente paso |
 |---|---|---|
@@ -16,8 +16,17 @@ Para retomar una investigación, lee la [misión](../../README.md#-misión-y-vis
 | [LAB-004](../estudios/LAB-004/RESULTADO.md) | ¿Más dirección o solo más movimiento? | Nueve familias y control opuesto. Autocorrelación inestable en el tramo registrado. |
 | [LAB-005](../estudios/LAB-005/RESULTADO.md) | ¿Qué ocurre en los desequilibrios que nunca alertan? | 7.659 comparaciones con control. El indicio pierde fuerza al excluir EUR/GBP. |
 | [LAB-006](../estudios/LAB-006/PLAN.md) | Réplica prospectiva | Propuesta sin ejecutar. Sellar margen útil y duración antes de observar otra muestra. |
+| [LAB-007](../estudios/LAB-007/RESULTADO.md) | ¿Qué ocurre cuando el primer verde tarda más de tres horas? [Plan](../estudios/LAB-007/PLAN.md) y [ampliación](../estudios/LAB-007/AMPLIACION.md) | En 17 de 240 se observó el plazo sin verde. La holgura a diez minutos separa esperas a treinta, con poca precisión al plazo. Replicar en semanas nuevas. |
+| [LAB-008](../estudios/LAB-008/RESULTADO.md) | ¿El rebote cubre el spread y qué ajustó Capital durante la noche? [Plan](../estudios/LAB-008/PLAN.md) y [réplica](../estudios/LAB-008/REPLICA.md) | En 330 señales registradas y 1.421 simuladas el coste relativo separa la oportunidad temprana. Sin filtro de agotamiento validado. |
+| [LAB-009](../estudios/LAB-009/RESULTADO.md) | ¿Llegó el precio a la EMA100 M5 o se acercó la media? [Plan](../estudios/LAB-009/PLAN.md) y [ampliación](../estudios/LAB-009/AMPLIACION.md) | En 333 señales hubo 192 toques y 153 llegadas al nivel original. Distancia y actividad horaria ayudan a estimar el alcance. Sigue abierta la dirección del primer movimiento. |
 
-**Última investigación.** El estudio inicial termina en A289. Se completó esa alerta en una extensión hasta A297, sin reajustar los experimentos. Abrir el [visor local de 263 auditorías](../datos-privados/LAB-003/ext297/Auditorias-Cascada.html), el [CSV consolidado](../datos-privados/LAB-003/ext297/episodios.csv), el [informe ejecutivo](../informes/Auditoria-Cascada-v3-LAB-003.pdf) o el [método y diccionario](../estudios/LAB-003/METODO.md). Los dos primeros enlaces requieren la carpeta privada, excluida de Git. No confundir P194 y P197 de diciembre con los identificadores de alerta de noviembre. La ausencia de precio ejecutable y los huecos de seguimiento se mantienen como limitaciones.
+**Última exploración.** [LAB-009](../estudios/LAB-009/RESULTADO.md) reconstruye las [siete no aprobadas](../informes/EMA100-320.html). Tres tocaron la media en plazo, dos sostuvieron dos cierres. Fuera de estas fichas, la combinación exploratoria de distancia y hora habría conservado 54 toques y eliminado otros 54. El [control de niveles simétricos](../estudios/LAB-009/simetria.csv) no demuestra que el lado de la alerta llegue primero.
+
+**Antecedente de ejecución.** [LAB-008](../estudios/LAB-008/RESULTADO.md) contrasta el bid y el ask de Capital con las proyecciones de LAB-007. Se reconciliaron 240 cierres y 36 ajustes de demo. El [visor privado de Capital](../informes/Capital-y-giros-320.html) separa fases, precios después del cierre, contrafactual de un pip y financiación. La réplica termina antes de la tabla. Las dos muestras se mantienen separadas.
+
+**Antecedente de giros tardíos.** [LAB-007](../estudios/LAB-007/RESULTADO.md) examinó las aperturas de Capital demo hasta A400. El [visor privado de 36 recorridos](../informes/Giros-tardios-320.html) incluye las 32 sin fase verde y las cuatro marcadas que sí la tuvieron. Los retornos tras el cierre son estimaciones de mercado. Las fechas exploradas hasta A400 quedan fuera de cualquier futura reserva ciega.
+
+**Antecedente LAB-003.** El estudio inicial termina en A289. Se completó esa alerta en una extensión hasta A297, sin reajustar los experimentos. Abrir el [visor local de 263 auditorías](../datos-privados/LAB-003/ext297/Auditorias-Cascada.html), el [CSV consolidado](../datos-privados/LAB-003/ext297/episodios.csv), el [informe ejecutivo](../informes/Auditoria-Cascada-v3-LAB-003.pdf) o el [método y diccionario](../estudios/LAB-003/METODO.md). Los dos primeros enlaces requieren la carpeta privada, excluida de Git. No confundir P194 y P197 de diciembre con los identificadores de alerta de noviembre. La ausencia de precio ejecutable y los huecos de seguimiento se mantienen como limitaciones.
 
 **Reparto del trabajo.** Auditoría de datos reconcilió registros, relojes, fuentes, duplicados y huellas. Forense reconstruyó sesiones y fases. Ingeniería reprodujo X4 y comprobó los cierres por un segundo método. Investigación cuantitativa amplió el denominador antes del disparo y ensayó el control de sentido opuesto. Validación fijó su diseño antes de recibir las etiquetas de mercado, verificó predicciones y objetó el escaso alcance temporal. Las cinco perspectivas comparten insumos. La revisión es interna, sin muestra externa ciega.
 

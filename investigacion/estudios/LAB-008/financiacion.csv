@@ -1,0 +1,11 @@
+par,sentido,posiciones,asientos,cargos,abonos,cargo_usd,abono_usd,neto_usd,findes
+EUR/GBP,BUY,1,1,1,0,-3.07,0,-3.07,0
+EUR/JPY,BUY,5,9,9,0,-0.78,0,-0.78,4
+EUR/JPY,SELL,1,1,1,0,-1.99,0,-1.99,0
+EUR/USD,BUY,5,7,7,0,-24.6,0,-24.6,2
+EUR/USD,SELL,3,3,2,1,-0.1,0.11,0.01,0
+GBP/JPY,BUY,3,5,0,5,0,4.16,4.16,2
+GBP/JPY,SELL,1,1,1,0,-3.1,0,-3.1,0
+GBP/USD,BUY,5,7,7,0,-9.76,0,-9.76,2
+GBP/USD,SELL,1,1,1,0,-1.27,0,-1.27,0
+USD/JPY,SELL,1,1,1,0,-2.57,0,-2.57,0

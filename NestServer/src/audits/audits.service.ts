@@ -10,7 +10,7 @@ import { AlertLog } from '../alerts/alert-log.entity';
 import { ExecutionPosition } from '../execution/execution-position.entity';
 import { AuditFiles, digest } from './audit-files';
 import { AuditImage, OperationAudit } from './operation-audit.entity';
-import { parseInput } from './audit-input';
+import { parseInput, parseReply } from './audit-input';
 
 const conflict = () =>
   new ConflictException(
@@ -50,9 +50,43 @@ export class AuditsService {
       key,
       status: audit.status,
       observations: audit.observations,
+      reply: audit.reply ?? null,
       revision: audit.revision,
-      images: images.map(({ id, note, sha256 }) => ({ id, note, sha256 })),
+      images: images.map(({ id, note, timeframe, sha256 }) => ({
+        id,
+        note,
+        timeframe,
+        sha256,
+      })),
     };
+  }
+
+  // Solo desde la herramienta local. La respuesta no invalida un borrador del trader.
+  async saveReply(
+    key: string,
+    revision: number,
+    version: number,
+    json: string,
+  ) {
+    checkKey(key);
+    const items = parseReply(json);
+    return this.em.fork().transactional(async (tx) => {
+      const audit = await tx.findOne(
+        OperationAudit,
+        { key },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (!audit)
+        throw new NotFoundException('La auditoría aún no se ha guardado.');
+      if (
+        audit.revision !== revision ||
+        (audit.reply?.version ?? 0) !== version
+      )
+        throw conflict();
+      audit.reply = { version: version + 1, items };
+      audit.updatedAt = new Date();
+      return { key, revision, reply: audit.reply };
+    });
   }
 
   async image(key: string, id: string, variant: string) {
@@ -116,6 +150,11 @@ export class AuditsService {
             audit: key,
             ordinal: next.length,
             note: item.note,
+            // Una edición desde un cliente anterior no debe borrar la etiqueta.
+            timeframe:
+              item.timeframe === undefined
+                ? (known?.timeframe ?? null)
+                : item.timeframe,
             sha256,
           }),
         );
@@ -141,6 +180,7 @@ export class AuditsService {
           if (retained) {
             image.ordinal = retained.ordinal;
             image.note = retained.note;
+            image.timeframe = retained.timeframe;
           } else {
             tx.remove(image);
             superseded.push(image.id);

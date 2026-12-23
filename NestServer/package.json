@@ -13,6 +13,8 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "db:create": "node dist/scripts/create-schema.js",
+    "audit:read": "node --env-file-if-exists=.env dist/scripts/read-audit.js",
+    "audit:reply": "node --env-file-if-exists=.env dist/scripts/reply-audit.js",
     "migration:create": "mikro-orm migration:create",
     "migration:up": "mikro-orm migration:up",
     "migration:down": "mikro-orm migration:down",

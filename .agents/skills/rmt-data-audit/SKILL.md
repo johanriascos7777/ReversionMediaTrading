@@ -11,7 +11,7 @@ Consulta el [registro](../../../investigacion/memoria/INDEX.md) para localizar e
 
 - Parte de `alert_log.version`. `pending_signal.trade_mode='experimental'` también se escribe en v3. Agrupa primero `execution_position.alert_log_id` y enumera reintentos antes de elegir una apertura. Un rechazo no es una ejecución. Conserva por separado los bloqueos de `features.telegramSuppressedBy`, incluida la marca −1. La ausencia de marca no acredita recepción ni decisión humana.
 - Comprueba repeticiones por símbolo, dirección y cierre de vela. Conserva cada ID para auditar el servicio y declara cómo agrupas episodios para inferencia. El filtro de antigüedad y el contrato único por par pueden eliminar disparos antes del log. Indica si el universo son cruces, alertas registradas o entradas.
-- Cruza fases y muestras por `position_id` tras agregar cada fuente por separado. Separa `live`, broker, origen, modelo y versión. No unas el diario `trade` por proximidad horaria. Las auditorías de `/tabla` residen en IndexedDB por API y navegador.
+- Cruza fases y muestras por `position_id` tras agregar cada fuente por separado. Separa `live`, broker, origen, modelo y versión. No unas el diario `trade` por proximidad horaria. Las [auditorías de `/tabla`](../../../docs/AUDITORIAS.md) residen en MySQL y sus capturas en disco local. Desde `NestServer/`, `npm run --silent audit:read -- 307` consulta la operación 307 con las notas, temporalidades y rutas de sus capturas.
 
 ## Reconcilia relojes y resultados
 

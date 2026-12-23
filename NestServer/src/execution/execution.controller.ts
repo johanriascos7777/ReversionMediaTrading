@@ -2,12 +2,16 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpException,
   Param,
   ParseIntPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { AuditFilterPipe, type AuditFilter } from '../audits/audit-filter.pipe';
+import { LocalAuditFilterGuard } from '../audits/local-audits.guard';
 import { ExecutionError, ExecutionService } from './execution.service';
 import { ExecutionTrackerService } from './tracking/execution-tracker.service';
 import {
@@ -54,20 +58,28 @@ export class ExecutionController {
   }
 
   @Get('table')
+  @UseGuards(LocalAuditFilterGuard)
+  @Header('Cache-Control', 'no-store')
   async table(
     @Query('limit') limit?: string,
     @Query('symbol') symbol?: string,
     @Query('session') session?: string,
     @Query('origin') origin?: string,
+    @Query('auditStatus', AuditFilterPipe) matchesAudit?: AuditFilter,
   ) {
     const n = Math.min(Math.max(Number(limit) || 200, 1), 500);
     const rows = (await this.execution.list(undefined, n)).filter(
       (r) => r.status !== 'failed',
     );
     const symbols = [...new Set(rows.map((r) => r.symbol))].sort();
-    // El desglose por sesión necesita todas las sesiones del símbolo y origen elegidos.
+    // El desglose compara todas las sesiones con los demás filtros aplicados.
     const selected = rows.filter((r) => {
       if (symbol && r.symbol !== symbol) return false;
+      if (matchesAudit) {
+        const key =
+          r.alertLogId != null ? `alert-${r.alertLogId}` : `op-${r.id}`;
+        if (!matchesAudit(key)) return false;
+      }
       if (origin === 'manual') return r.source !== 'auto';
       if (origin === 'auto') return r.source === 'auto';
       return true;
@@ -137,10 +149,13 @@ export class ExecutionController {
   }
 
   @Get('decisions')
+  @UseGuards(LocalAuditFilterGuard)
+  @Header('Cache-Control', 'no-store')
   async decisions(
     @Query('limit') limit?: string,
     @Query('symbol') symbol?: string,
     @Query('session') session?: string,
+    @Query('auditStatus', AuditFilterPipe) matchesAudit?: AuditFilter,
   ) {
     const n = Math.min(Math.max(Number(limit) || 300, 1), 1000);
     const pairs = await this.execution.alertsWithPositions(n);
@@ -173,6 +188,7 @@ export class ExecutionController {
     const rows = all.filter(
       (r) =>
         (!symbol || r.symbol === symbol) &&
+        (!matchesAudit || matchesAudit(`alert-${r.alertId}`)) &&
         (!isSession(session) || r.session === session),
     );
     return { rows, groups: decisionGroups(rows), symbols };

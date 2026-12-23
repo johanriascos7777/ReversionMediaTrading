@@ -2,26 +2,39 @@ jest.mock('@mikro-orm/mysql', () => ({ EntityManager: class {} }));
 jest.mock('@mikro-orm/core', () => ({ wrap: () => ({}) }));
 jest.mock('@mikro-orm/decorators/legacy', () => {
   const noop = () => () => undefined;
-  return { Entity: noop, PrimaryKey: noop, Property: noop };
+  return {
+    Entity: noop,
+    PrimaryKey: noop,
+    Property: noop,
+    ManyToOne: noop,
+    Unique: noop,
+  };
 });
 
 import { ExecutionTrackerService } from './execution-tracker.service';
 import { ExecutionController } from '../execution.controller';
+import type { EntityManager } from '@mikro-orm/mysql';
+import type { ExecutionService } from '../execution.service';
 import { ExecutionPosition } from '../execution-position.entity';
 import { ExecutionPnlPhase } from './pnl-phase.entity';
 import { ExecutionPnlSample } from './pnl-sample.entity';
 import type { BrokerPositionMark } from '../broker.types';
+import { AuditFilterPipe } from '../../audits/audit-filter.pipe';
+import { OperationAudit } from '../../audits/operation-audit.entity';
 
 function memoryEm(positions: any[]) {
   const phases: any[] = [];
   const samples: any[] = [];
+  const audits: Pick<OperationAudit, 'key' | 'status'>[] = [];
   const pending: any[] = [];
   const table = (e: any) =>
     e === ExecutionPosition
       ? positions
       : e === ExecutionPnlPhase
         ? phases
-        : samples;
+        : e === OperationAudit
+          ? audits
+          : samples;
   const match = (row: any, where: any) =>
     typeof where === 'number'
       ? row.id === where
@@ -51,7 +64,7 @@ function memoryEm(positions: any[]) {
       }
     },
   };
-  return { em, phases, samples };
+  return { em, phases, samples, audits };
 }
 
 const at = (s: number) => new Date(Date.UTC(2026, 9, 20, 5, 0, s));
@@ -72,7 +85,7 @@ function setup(
     openedAt: at(0),
     ...position,
   });
-  const { em, phases, samples } = memoryEm([row]);
+  const { em, phases, samples, audits } = memoryEm([row]);
   let marks: BrokerPositionMark[] = [];
   const adapter: any = {
     id: 'fake',
@@ -117,6 +130,7 @@ function setup(
     tracker,
     phases,
     samples,
+    audits,
     mark,
     setMarks: (m: any[]) => (marks = m),
   };
@@ -162,6 +176,57 @@ describe('ExecutionTrackerService', () => {
     expect(result.bySession.map((s) => s.summary.operations)).toEqual([
       1, 1, 0,
     ]);
+  });
+
+  it('filtra por la ficha compartida o propia antes de resumir operaciones y alertas', async () => {
+    const fixture = setup({
+      source: 'auto',
+      alertLogId: 7,
+    });
+    const { row, tracker, audits } = fixture;
+    const execution = fixture.execution as ExecutionService;
+    const manual = { ...row, id: 4, source: 'frontend', alertLogId: null };
+    execution.list = jest
+      .fn()
+      .mockResolvedValue([
+        row,
+        manual,
+        { ...row, id: 5, alertLogId: 8 },
+        { ...manual, id: 6, openedAt: at(4 * 3600) },
+      ]);
+    execution.alertsWithPositions = jest.fn().mockResolvedValue(
+      [7, 8, 9].map((id) => ({
+        alert: { id, symbol: row.symbol, createdAt: row.openedAt },
+        position: id === 7 ? row : null,
+      })),
+    );
+    audits.push(
+      { key: 'alert-7', status: 'peligrosa' },
+      { key: 'op-4', status: 'correcta' },
+      { key: 'op-6', status: 'peligrosa' },
+      { key: 'alert-9', status: 'peligrosa' },
+    );
+    const controller = new ExecutionController(execution, tracker);
+    const pipe = new AuditFilterPipe(fixture.em as EntityManager);
+    const filter = await pipe.transform('peligrosa');
+    const table = await controller.table('', row.symbol, 'asian', '', filter);
+    expect(table.rows.map((r) => r.id)).toEqual([3]);
+    expect(table.summary.operations).toBe(1);
+    expect(table.bySession.map((s) => s.summary.operations)).toEqual([1, 1, 0]);
+    const alerts = await controller.decisions('', row.symbol, '', filter);
+    expect(alerts.rows.map((r) => r.alertId)).toEqual([7, 9]);
+    expect(alerts.groups.tomada.alerts).toBe(1);
+    expect(alerts.groups.dejada.alerts).toBe(1);
+
+    const pending = await pipe.transform('sin_auditar');
+    const auto = await controller.table('', '', '', 'auto', pending);
+    expect(auto.rows.map((r) => r.id)).toEqual([5]);
+    const remaining = await controller.decisions('', '', '', pending);
+    expect(remaining.rows.map((r) => r.alertId)).toEqual([8]);
+    expect(await pipe.transform(undefined)).toBeUndefined();
+    await expect(pipe.transform('invalido')).rejects.toMatchObject({
+      status: 400,
+    });
   });
 
   it('agrupa ambos modelos por posición sin mezclar fases ni marcas en vivo', async () => {

@@ -14,6 +14,7 @@
 .audit-trigger[data-status="correcta"]::after { background: #34d399; }
 .audit-trigger[data-status="observacion"]::after { background: #fbbf24; }
 .audit-trigger[data-status="peligrosa"]::after { background: #fb7185; }
+.audit-trigger[data-status="no_aprobado"]::after { background: #c084fc; }
 .audit-editor {
   color-scheme: dark; color: #e5e7eb; background: #11151e;
   width: min(420px, calc(100vw - 24px)); box-sizing: border-box;
@@ -30,6 +31,24 @@
   border-radius: 6px; padding: 6px 9px;
 }
 .audit-editor textarea { resize: vertical; }
+.audit-reply { min-width: 0; font-size: 13px; line-height: 1.45; }
+.audit-reply h3 { margin: 0 0 6px; font-size: inherit; font-weight: 600; }
+.audit-reply ul, .audit-reply p {
+  margin: 0; padding: 8px 10px; border: 1px solid #424a55; border-radius: 6px;
+  background: #181f2c; overflow-wrap: anywhere;
+}
+.audit-reply p { color: #adb4bf; }
+.audit-reply ul {
+  list-style: none; max-height: 6.4em; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-color: #53637b #181f2c; scrollbar-width: thin;
+}
+.audit-reply ul:focus-visible { outline: 2px solid #93c5fd; }
+.audit-reply li + li { margin-top: 6px; padding-top: 6px; border-top: 1px solid #303b4e; }
+.audit-reply strong { color: #93c5fd; font-size: 12px; margin-right: 4px; }
+.audit-reply strong::before { content: '●'; font-size: 9px; margin-right: 5px; }
+.audit-reply [data-kind="consejo"] strong { color: #6ee7b7; }
+.audit-reply [data-kind="recomendacion"] strong { color: #fcd34d; }
+.audit-reply [data-kind="propuesta"] strong { color: #d8b4fe; }
 .audit-editor button { cursor: pointer; font-size: 13px; }
 .audit-evidence { padding: 10px; border: 1px dashed #515b69; border-radius: 8px; }
 .audit-evidence img { width: 100%; max-height: 24vh; object-fit: contain; }
@@ -45,5 +64,20 @@
 }
 .audit-capture a { display: block; cursor: zoom-in; color: #bfdbfe; }
 .audit-capture img { display: block; border-radius: 5px; }
+.audit-timeframes {
+  display: flex; margin-left: auto; padding: 2px; gap: 2px;
+  background: #090d16; border: 1px solid #424a55; border-radius: 8px;
+}
+.audit-timeframes button {
+  min-width: 38px; padding: 4px 6px; border: 0; border-radius: 5px;
+  background: transparent; color: #b9c4d5; font-weight: 600;
+}
+.audit-timeframes button:hover { background: #293448; color: #fff; }
+.audit-timeframes button[aria-pressed="true"] { background: #e1ee62; color: #14180a; }
+.audit-timeframes button:focus-visible { outline: 2px solid #93c5fd; }
+@media (max-width: 420px) {
+  .audit-timeframes { flex-basis: 100%; }
+  .audit-timeframes button { flex: 1; min-height: 36px; }
+}
 .audit-evidence input { min-width: 0; max-width: 100%; }
 .audit-editor button:disabled { opacity: .6; cursor: default; }

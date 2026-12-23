@@ -1,11 +1,8 @@
 import {
   Body,
-  CanActivate,
   Controller,
-  ExecutionContext,
   Get,
   Header,
-  Injectable,
   Param,
   Put,
   StreamableFile,
@@ -15,33 +12,9 @@ import {
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import type { Request } from 'express';
+import { LocalAuditsGuard } from './local-audits.guard';
 import { MAX_FILE, MAX_IMAGES } from './audit-files';
 import { AuditsService } from './audits.service';
-
-// El servidor de mercado permite CORS general. Las auditorías privadas solo admiten clientes locales.
-@Injectable()
-export class LocalAuditsGuard implements CanActivate {
-  canActivate(context: ExecutionContext) {
-    const req = context.switchToHttp().getRequest<Request>();
-    const local = (host: string) =>
-      ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host);
-    if (
-      !local((req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')) ||
-      !local(req.hostname)
-    )
-      return false;
-    const origin = req.get('origin');
-    if (!origin)
-      return req.method === 'GET' && req.get('sec-fetch-site') !== 'cross-site';
-    try {
-      const url = new URL(origin);
-      return ['http:', 'https:'].includes(url.protocol) && local(url.hostname);
-    } catch {
-      return false;
-    }
-  }
-}
 
 @Controller('audits')
 @UseGuards(LocalAuditsGuard)

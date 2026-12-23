@@ -3,6 +3,7 @@ dotenv.config();
 
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { corsOptions } from './cors';
 import { MarketService } from './market/market.service';
 import { WsAdapter } from '@nestjs/platform-ws';
 import { MikroORM } from '@mikro-orm/core';
@@ -10,12 +11,7 @@ import { MikroORM } from '@mikro-orm/core';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Habilitar CORS para permitir solicitudes HTTP del frontend
-  app.enableCors({
-    origin: '*',
-    methods: 'GET,POST,PATCH,DELETE,OPTIONS',
-    allowedHeaders: 'Content-Type,Authorization',
-  });
+  app.enableCors(corsOptions);
 
   // Configurar el adaptador para usar WebSockets nativos (ws) en lugar de Socket.io
   app.useWebSocketAdapter(new WsAdapter(app));

@@ -4,9 +4,20 @@ export const auditLabels = {
   correcta: 'Correcta',
   observacion: 'Correcta con observación',
   peligrosa: 'Peligrosa',
+  no_aprobado: 'No aprobado',
 }
 export type AuditStatus = keyof typeof auditLabels
-export type Evidence = { id: string; note: string } | { file: File; note: string }
+export const replyLabels = {
+  respuesta: 'Respuesta',
+  consejo: 'Consejo',
+  recomendacion: 'Recomendación',
+  propuesta: 'Propuesta',
+}
+export type AuditReplyItem = { kind: keyof typeof replyLabels; text: string }
+type AuditReply = { version: number; items: AuditReplyItem[] }
+export const timeframes = ['15m', '5m', '1m'] as const
+export type CaptureDetails = { note: string; timeframe: typeof timeframes[number] | null }
+export type Evidence = CaptureDetails & ({ id: string } | { file: File })
 export type Audit = {
   key: string
   status: AuditStatus
@@ -34,7 +45,8 @@ async function read<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export async function getAudit(key: string, signal?: AbortSignal) {
-  return (await read<{ audit: Audit | null }>(endpoint(key), { signal })).audit
+  type SavedAudit = Audit & { reply: AuditReply | null }
+  return (await read<{ audit: SavedAudit | null }>(endpoint(key), { signal })).audit
 }
 
 export function getAuditStatuses(signal?: AbortSignal) {
@@ -43,8 +55,11 @@ export function getAuditStatuses(signal?: AbortSignal) {
 
 export async function saveAudit(audit: Audit) {
   const body = new FormData()
-  const images = audit.images.map(image => 'id' in image
-    ? { id: image.id, note: image.note } : { note: image.note })
+  const images = audit.images.map(image => ({
+    id: 'id' in image ? image.id : undefined,
+    note: image.note,
+    timeframe: image.timeframe,
+  }))
   body.append('audit', JSON.stringify({ ...audit, images }))
   for (const image of audit.images) {
     if ('file' in image) body.append('images', image.file)

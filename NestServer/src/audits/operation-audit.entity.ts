@@ -6,8 +6,26 @@ import {
   Unique,
 } from '@mikro-orm/decorators/legacy';
 
-export const statuses = ['correcta', 'observacion', 'peligrosa'] as const;
+export const statuses = [
+  'correcta',
+  'observacion',
+  'peligrosa',
+  'no_aprobado',
+] as const;
 export type AuditStatus = (typeof statuses)[number];
+export const timeframes = ['15m', '5m', '1m'] as const;
+export type AuditTimeframe = (typeof timeframes)[number];
+export const replyKinds = [
+  'respuesta',
+  'consejo',
+  'recomendacion',
+  'propuesta',
+] as const;
+export type AuditReplyItem = {
+  kind: (typeof replyKinds)[number];
+  text: string;
+};
+export type AuditReply = { version: number; items: AuditReplyItem[] };
 
 // La fila de operación y su alerta comparten la misma identidad, incluso sin apertura.
 @Entity({ tableName: 'operation_audit' })
@@ -20,6 +38,9 @@ export class OperationAudit {
 
   @Property({ type: 'text' })
   observations!: string;
+
+  @Property({ type: 'json', nullable: true })
+  reply?: AuditReply | null;
 
   @Property({ type: 'integer' })
   revision = 1;
@@ -49,6 +70,9 @@ export class AuditImage {
 
   @Property({ type: 'text' })
   note!: string;
+
+  @Property({ type: 'string', length: 3, nullable: true })
+  timeframe!: AuditTimeframe | null;
 
   @Property({ type: 'integer' })
   ordinal!: number;

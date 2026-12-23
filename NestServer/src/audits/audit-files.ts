@@ -79,10 +79,14 @@ export class AuditFiles {
     }
   }
 
-  async read(id: string, variant: string) {
+  pathFor(id: string, variant: string) {
     if (variant !== 'full' && variant !== 'thumb')
       throw new NotFoundException();
-    return readFile(join(this.directory(id), variant + '.webp')).catch(
+    return join(this.directory(id), variant + '.webp');
+  }
+
+  async read(id: string, variant: string) {
+    return readFile(this.pathFor(id, variant)).catch(
       (err: NodeJS.ErrnoException) => {
         if (err.code === 'ENOENT')
           throw new NotFoundException(

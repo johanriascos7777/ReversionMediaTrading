@@ -1,0 +1,11 @@
+# Ampliación exploratoria de LAB-007 · 22 dic 2026 UTC
+
+Al abrir esta pregunta ya se conocen las fases de las 240 posiciones, la distancia a los diez minutos y los resultados de [PLAN.md](PLAN.md). Sin reserva ni optimización de umbrales. Hipótesis sobre la holgura de H-006 y H-007.
+
+**Error que puede invertir el efecto.** Quien empieza muy lejos puede estar recuperando y aun así seguir más lejos al minuto diez. Comparar sin igualar la distancia de ese minuto confunde magnitud con trayectoria. Además, si se compara con el minuto cinco se exige haber sobrevivido sin verde hasta el diez. Esa condición delimita la pregunta.
+
+**Prueba.** En las 75 posiciones observables sin verde al minuto diez de seguimiento, tomar la última cotización de salida en (4, 5] y (9, 10] minutos. Orientarla a favor respecto de la apertura y normalizar por ATR5 de la señal, igual que en el control de distancia. Predicción de menor frecuencia de espera hasta el minuto treinta si la distancia al verde se redujo entre ambas muestras. Quedarse igual cuenta como no reducirse. Comparar solo desenlaces conocidos y declarar los faltantes.
+
+Emparejar sin reutilizar posiciones, por separado en noviembre y diciembre, con diferencia absoluta máxima de 0,20 ATR5 en la distancia al minuto diez. Fijar el mayor número de parejas y luego minimizar la suma de diferencias. Evaluar las concordancias y discordancias a 30 minutos y, como sensibilidad, al plazo de 175 desde la señal y para un tramo observado de 60 segundos. Repetir sin las 15 fichas elegidas y con margen de 0,10. Si el efecto se invierte entre los dos meses o apenas hay discordancias, queda inconcluso. El coste, la hora, la divisa y la selección del emparejamiento pueden confundir incluso este contraste.
+
+**Exposición coincidente.** La coincidencia de dos ventas que favorecen al USD ya es conocida. A la apertura de cada posición buscar otra apertura de par distinto en los 15 min anteriores, incluida la misma marca de tiempo, que favorezca la misma divisa o perjudique la misma divisa. Comparar descriptivamente el tiempo sin verde a 30 minutos y al plazo, con cortes por mes y retirando las 15 fichas. Medir concentración de exposiciones y resultados compartidos. Una coincidencia temporal no identifica una causa macroeconómica ni una condición conocida en el cruce.
