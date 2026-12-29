@@ -1,5 +1,25 @@
 # 📡 Market Streaming Engine
 
+## Regla del trader · Una «entrada perfecta» puede empezar en rojo
+
+> **Mi criterio visual admite un retroceso inicial considerable.** En M5 y M15 evalúo si el precio
+> gira en la dirección que esperaba. En M1 observo cuánto se mueve en mi contra antes del primer verde.
+
+En la compra #303 el precio primero cayó y en la venta #304 primero subió. En M5 y M15 vi que ambas
+reversiones se desarrollaron como esperaba. Por eso califiqué las dos como «Entrada perfecta».
+
+Al auditar una alerta, **separo la dirección del giro del momento de entrada**. Un retroceso inicial
+por sí solo no invalida la alerta. Mido la holgura por el peor resultado flotante antes del primer verde
+y la espera por el tiempo transcurrido desde la entrada hasta ese primer verde.
+Las cifras de estos dos ejemplos de demo no fijan una pérdida máxima tolerable.
+
+| #303 · Compra de USD/JPY | #304 · Venta de EUR/USD |
+|:---:|:---:|
+| [![Gráfico M1 de la compra #303. El precio cayó antes de remontar y llegar a verde.](docs/reglas-del-trader/imagenes/retroceso-303.png)](docs/reglas-del-trader/imagenes/retroceso-303.png) | [![Gráfico M1 de la venta #304. El precio subió antes de caer y llegar a verde.](docs/reglas-del-trader/imagenes/retroceso-304.png)](docs/reglas-del-trader/imagenes/retroceso-304.png) |
+| Peor rojo **−11,66 USD** · Primer verde en **4 min 34 s** | Peor rojo **−17,03 USD** · Primer verde en **11 min 43 s** |
+
+*Capital.com demo · 18 de diciembre de 2026. Pulsa cada gráfico para ampliarlo. La franja roja va desde la entrada hasta el peor rojo previo al primer verde.*
+
 ## 🧭 Misión y visión
 
 **Misión.** Darle a un trader alertas de reversión a la media en las que pueda apoyarse para tomar ganancia del
